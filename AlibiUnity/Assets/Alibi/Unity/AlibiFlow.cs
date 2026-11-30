@@ -43,6 +43,37 @@ namespace Alibi.Unity
             Load(GameScene, true);
         }
 
+        // Pjesa 1 — historia. Karta e fundit që ekziston në lojë; rritet në 5 kur LevelCards merr Card5().
+        public static int LastCard = 4;
+        public static StoryBeat PendingStory;
+
+        // Luan një sekuencë kinematike (CinematicController) dhe në fund hap kartën beat.NextCard.
+        public static void PlayStory(StoryBeat beat)
+        {
+            PendingStory = beat;
+            Load(GameScene, true);
+        }
+
+        // Butoni «Vazhdo»: nëse sekuenca para kartës së radhës nuk është parë, luhet ajo; përndryshe hapet karta.
+        public static void ContinueStory()
+        {
+            int next = NextCard();
+            var beat = StoryData.BeatBefore(next);
+            if (beat != null && !StorySeen(beat.Id)) PlayStory(beat);
+            else StartCase(LevelCards.Card(next));
+        }
+
+        public static bool StorySeen(string id)
+        {
+            return PlayerPrefs.GetInt("alibi_story_" + id, 0) == 1;
+        }
+
+        public static void MarkStorySeen(string id)
+        {
+            PlayerPrefs.SetInt("alibi_story_" + id, 1);
+            PlayerPrefs.Save();
+        }
+
         public static void ToMenu(string note)
         {
             MenuNote = note;
@@ -95,17 +126,19 @@ namespace Alibi.Unity
 
         public static int NextCard()
         {
-            for (int k = 1; k <= 4; k++) if (!CardWon(k) && CardUnlocked(k)) return k;
-            return 4;
+            for (int k = 1; k <= LastCard; k++) if (!CardWon(k) && CardUnlocked(k)) return k;
+            return LastCard;
         }
 
         public static void ResetProgress()
         {
-            for (int k = 1; k <= 4; k++)
+            for (int k = 1; k <= LastCard; k++)
             {
                 PlayerPrefs.DeleteKey("alibi_card_" + k + "_won");
                 PlayerPrefs.DeleteKey("alibi_card_" + k + "_stars");
             }
+            PlayerPrefs.DeleteKey("alibi_story_" + StoryData.IntroId);
+            for (int k = 1; k <= StoryData.LastStoryCard; k++) PlayerPrefs.DeleteKey("alibi_story_after" + k);
             PlayerPrefs.DeleteKey("alibi_unlock_all");
             PlayerPrefs.Save();
         }

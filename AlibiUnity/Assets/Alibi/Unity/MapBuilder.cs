@@ -155,7 +155,8 @@ namespace Alibi.Unity
                     }
                 }
                 view.Rooms[i] = rv;
-                var rb = new Bounds(new Vector3(l.Center.x, l.Y * 0.5f + 0.4f, l.Center.z), new Vector3(w, l.Y + 0.8f, d));
+                float bh = Mathf.Max(1.1f, Mathf.Abs(l.Y) + 1.1f);
+                var rb = new Bounds(new Vector3(l.Center.x, l.Y + 0.45f, l.Center.z), new Vector3(w, bh, d));
                 if (first) bounds = rb;
                 else bounds.Encapsulate(rb);
                 first = false;
@@ -196,8 +197,13 @@ namespace Alibi.Unity
 
             view.Bounds = bounds;
             view.BuildMarkers();
+            view.BuildItemMarkers();
             view.SecretPassage = BuildSecretPassage(root.transform, present);
-            if (view.SecretPassage != null) view.SecretPassage.SetActive(c.SecretEdgeActive);
+            if (view.SecretPassage != null)
+            {
+                view.SecretPassage.SetActive(true);
+                view.SetSecretPassageVisible(c.SecretEdgeActive);
+            }
             return view;
         }
 
@@ -299,6 +305,8 @@ namespace Alibi.Unity
         public GameObject CrimeDecal;
         public Light CrimeLight;
         public GameObject SecretPassage;
+        public GameObject[] ItemMarkers;
+        Light secretLight;
         public Action<int> RoomClicked;
         public Action<int> SuspectClicked;
         public Action BackgroundClicked;
@@ -307,7 +315,51 @@ namespace Alibi.Unity
 
         public void SetSecretPassageVisible(bool on)
         {
-            if (SecretPassage != null) SecretPassage.SetActive(on);
+            if (SecretPassage == null) return;
+            SecretPassage.SetActive(true);
+            if (secretLight == null) secretLight = SecretPassage.GetComponentInChildren<Light>(true);
+            if (secretLight != null) secretLight.intensity = on ? 1.4f : 0.22f;
+            foreach (Transform child in SecretPassage.transform)
+            {
+                if (child.name.StartsWith("GoldStep")) child.gameObject.SetActive(on);
+            }
+        }
+
+        public void BuildItemMarkers()
+        {
+            ItemMarkers = new GameObject[Case.RoomCount];
+            if (!Case.HasItem) return;
+            var gold = Theme.Lit(Theme.Hex("#E2C27A"), 0.7f);
+            for (int r = 0; r < Case.RoomCount; r++)
+            {
+                var l = Rooms[r].Layout;
+                var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                go.name = "Dossier_" + Case.Rooms[r].Id;
+                go.transform.SetParent(Rooms[r].transform, false);
+                go.transform.localPosition = new Vector3(l.Center.x, l.Y + 0.28f, l.Center.z);
+                go.transform.localScale = new Vector3(0.28f, 0.06f, 0.2f);
+                go.GetComponent<Renderer>().sharedMaterial = gold;
+                var col = go.GetComponent<Collider>();
+                if (col != null) UnityEngine.Object.Destroy(col);
+                go.SetActive(false);
+                ItemMarkers[r] = go;
+            }
+        }
+
+        public void SetItemPossible(bool[,] possible, int time, bool truth)
+        {
+            if (ItemMarkers == null) return;
+            for (int r = 0; r < ItemMarkers.Length; r++)
+            {
+                if (ItemMarkers[r] == null) continue;
+                bool show = false;
+                if (Case.HasItem)
+                {
+                    if (truth) show = Case.ItemRoomAt(time) == r;
+                    else if (possible != null) show = possible[time, r];
+                }
+                ItemMarkers[r].SetActive(show);
+            }
         }
 
         public void BuildMarkers()

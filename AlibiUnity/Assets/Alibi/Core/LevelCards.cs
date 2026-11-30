@@ -303,6 +303,16 @@ namespace Alibi.Core
             BaseRules(c);
             c.Rules.Add("Lëvizja vetëm mes dhomave të lidhura, një kalim për orë (R02). Lidhjet: " + Villa.EdgeList(c) + ".");
             c.Rules.Add("Një dëshmitar i ndershëm gabon pa dashje në një përgjigje të vetme (R05): një kundërshtim i vetëm nuk mjafton, duhen dy të pavarura.");
+            int A = 0, B = 1, D = 2;
+            c.Tutorial.Add(new TutorialStep { Title = "Dorëshkrimi dhe kujdestari", Text = "Krimi ndodhi në Bibliotekë në 22:00. Vila tani ka edhe shkallët dhe korridorin e katit të parë: askush nuk teleportohet. Një dëshmitar i ndershëm gabon një herë — mos e merr një kontradiktë të vetme si provë fajësie." });
+            c.Tutorial.Add(new TutorialStep { Title = "R05 · dy prova", Text = "Nëse dy deklarata përplasen, njëra mund të jetë gabimi i pafajshëm. Fajtori del vetëm kur dy kufizime të pavarura e përjashtojnë të njëjtin person, ose kur mbetet vetëm një kandidat." });
+            c.Tutorial.Add(new TutorialStep { Title = "Hapi 1", Text = "Pyet Artën: «Kush ishte me ty në 21:00?» (kosto 2). Kjo lidh disa njerëz në të njëjtën dhomë.", Fill = Question.Make(A, QType.Q4, 1) });
+            c.Tutorial.Add(new TutorialStep { Title = "Hapi 2", Text = "Tani pyet Artën: «Ku ishe në 21:00?» — kështu e di dhomën, jo vetëm shoqërinë.", Fill = Question.Make(A, QType.Q1, 1) });
+            c.Tutorial.Add(new TutorialStep { Title = "Hapi 3", Text = "Pyet Blerimin të njëjtën pyetje: «Kush ishte me ty në 21:00?»", Fill = Question.Make(B, QType.Q4, 1) });
+            c.Tutorial.Add(new TutorialStep { Title = "Hapi 4", Text = "Pyet Blerimin: «Ku ishe në 21:00?» Tabela duhet të ketë ngushtuar kandidatët, por jo të gjithë.", Fill = Question.Make(B, QType.Q1, 1) });
+            c.Tutorial.Add(new TutorialStep { Title = "Hapi 5 · gabimi", Text = "Pyet Dritën: «Ku ishe në 21:00?» Ajo mund të të japë një dhomë që bie ndesh me të tjerët. Kjo është gabimi i ndershëm — mos e akuzo vetëm për këtë.", Fill = Question.Make(D, QType.Q1, 1) });
+            c.Tutorial.Add(new TutorialStep { Title = "Hapi 6", Text = "Pyet Dritën: «Kush ishte me ty në 21:00?» Kjo është prova e dytë e pavarur. Mbetet Elmazi.", Fill = Question.Make(D, QType.Q4, 1) });
+            c.Tutorial.Add(new TutorialStep { Title = "Akuza", Text = "Akuzo Elmazin në Bibliotekë, në 22:00. Në vilën 3D shih katin e parë: Elmazi arrin te Biblioteka; Drita nuk është fajtorja.", Accuse = true });
             c.Prepare();
             return c;
         }
@@ -355,6 +365,18 @@ namespace Alibi.Core
             c.Rules.Add("Sendi lëviz vetëm bashkë me një person (R10): para vjedhjes dosja është në Zyrë, pas saj është gjithmonë me hajnin.");
             c.Rules.Add("Pyetja Q6 «A e ke parë dosjen në orën X?» kushton 1 dhe tregon nëse dikush ishte në të njëjtën dhomë me dosjen.");
             c.Rules.Add("Prova fizike mund të zbulojë kalimin e fshehtë Biblioteka–Zyra; pastaj lëvizjet rillogariten (R06). Kërko dhomën me butonin «Kërko» (kosto 1).");
+            int A = 0, D = 2, E = 3, F = 4, G = 5;
+            int bi = c.RoomIndex("BI");
+            c.Tutorial.Add(new TutorialStep { Title = "Dosja u zhduk", Text = "Dosja e kontratave u mor nga Zyra; ora nuk dihet. Vila tani ka nëntë dhoma: përdhesën, katin e parë (Korridori, Zyra) dhe Bodrumin. Në Bibliotekë rafti duket i lëvizur." });
+            c.Tutorial.Add(new TutorialStep { Title = "Hapi 1 · Kërko", Text = "Zgjidh Bibliotekën në vilën 3D dhe shtyp «Kërko dhomën · −1». Pa kalimin Biblioteka–Zyra, askush nuk arrin te Zyra nga Biblioteka në një orë.", SearchRoom = bi });
+            c.Tutorial.Add(new TutorialStep { Title = "Hapi 2 · Q1", Text = "Pyet Elmazin: «Ku ishe në 21:00?» — përgjigjet Biblioteka.", Fill = Question.Make(E, QType.Q1, 1) });
+            c.Tutorial.Add(new TutorialStep { Title = "Hapi 3 · Q3", Text = "Pyet Elmazin: «A e ke parë Fatmirin në 21:00?»", Fill = Question.Make(E, QType.Q3, 1, -1, F) });
+            c.Tutorial.Add(new TutorialStep { Title = "Hapi 4 · cover", Text = "Fatmiri pretendoi Sallonin; Elmazi e vendos në Bibliotekë. Deklarata për vetveten nuk e përjashton (R04) — por tani ke një dëshmitar të ndershëm kundër tij." });
+            c.Tutorial.Add(new TutorialStep { Title = "Hapi 5 · Q6 dosja", Text = "Pyet Gentën: «A e ke parë dosjen në 21:00?» Para vjedhjes dosja është në Zyrë; pas saj udhëton me hajnin. Në 3D dosja e artë shfaqet në dhomat e mundshme.", Fill = Question.Make(G, QType.Q6, 1) });
+            c.Tutorial.Add(new TutorialStep { Title = "Hapi 6 · 22:00", Text = "Pyet Artën: «Ku ishe në 22:00?» Pastaj Fatmirin: «Kush ishte me ty në 22:00?» Cover-i i tij liston njerëz që ishin në Sallon — kontrolloji me Q3.", Fill = Question.Make(A, QType.Q1, 2) });
+            c.Tutorial.Add(new TutorialStep { Title = "Hapi 7", Text = "Pyet Fatmirin: «Kush ishte me ty në 22:00?»", Fill = Question.Make(F, QType.Q4, 2) });
+            c.Tutorial.Add(new TutorialStep { Title = "Hapi 8", Text = "Pyet Dritën: «Ku ishe në 22:00?» Ajo ishte në Korridor, pranë Zyrës.", Fill = Question.Make(D, QType.Q1, 2) });
+            c.Tutorial.Add(new TutorialStep { Title = "Akuza", Text = "Ngushto orën dhe personin. Akuzo: Fatmiri, Zyra, 22:00. Shkalla e artë Biblioteka–Zyra e bën këtë lëvizje të mundur.", Accuse = true });
             c.Prepare();
             return c;
         }
