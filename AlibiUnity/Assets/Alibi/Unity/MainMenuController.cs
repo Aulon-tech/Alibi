@@ -68,6 +68,12 @@ namespace Alibi.Unity
             UI.Stretch(screen, 0, 0, 0, 0);
             overlay = UI.Rect(root, "Overlay");
             UI.Stretch(overlay, 0, 0, 0, 0);
+            // Hapja e parë e lojës: introja luhet vetë. Kalimet mes kartave luhen ende nga «Vazhdo».
+            if (!AlibiFlow.StorySeen(StoryData.IntroId))
+            {
+                AlibiFlow.PlayStory(StoryData.Intro());
+                return;
+            }
             ShowHome();
             TickShowcase();
         }
