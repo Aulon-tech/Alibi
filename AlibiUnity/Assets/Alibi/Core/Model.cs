@@ -149,6 +149,8 @@ namespace Alibi.Core
         public Constraint[] Constraints;
         public int Cost;
         public bool IsMistake;
+        // Provë fizike (Karta 5): e vërtetë gjithmonë, nuk i përket asnjë të dyshuari (Suspect = -1).
+        public bool IsFact;
     }
 
     public sealed class MistakeSpec
@@ -204,6 +206,10 @@ namespace Alibi.Core
         public bool IsGenerated;
         public List<MistakeSpec> Mistakes = new List<MistakeSpec>();
         public List<PhysicalClue> PhysicalClues = new List<PhysicalClue>();
+        public List<ForensicObject> Objects = new List<ForensicObject>();
+        public List<Fingerprint> Prints = new List<Fingerprint>();
+        public int LabSeconds = 180;
+        public bool HasForensics { get { return Objects.Count > 0 || Prints.Count > 0; } }
         public List<string> Rules = new List<string>();
         public List<TutorialStep> Tutorial = new List<TutorialStep>();
         public List<string> GeneratorNotes = new List<string>();

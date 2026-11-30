@@ -9,6 +9,62 @@ class Program
         Console.WriteLine("OK  " + msg);
     }
 
+    // "B,2,-1,SH" = Blerimi, Q2, ora -1, dhoma SH; "B,1,3" = Blerimi, Q1, ora 3
+    static AskOutcome AskStep(GameSession g, string step)
+    {
+        var c = g.Case;
+        var p = step.Split(',');
+        int t = int.Parse(p[2]);
+        int room = p.Length > 3 ? c.RoomIndex(p[3]) : -1;
+        return g.Ask(Question.Make(c.SuspectIndex(p[0]), (QType)int.Parse(p[1]), t, room));
+    }
+
+    // Karta 5: provat forensike janë fakte; rruga e provuar fitohet brenda par-it.
+    static void CheckCard5()
+    {
+            // ---------------- Karta 5 · Forensika ----------------
+            var c5 = LevelCards.Card5();
+            Assert(c5.HasForensics && c5.Objects.Count >= 5 && c5.Prints.Count >= 6, "Card5 has objects and fingerprints");
+            foreach (var f in Forensics.AllFacts(c5))
+                foreach (var k in f.Constraints)
+                {
+                    var path = c5.Truth[k.S];
+                    bool holds = k.Kind == ConsKind.In ? path[k.T] == k.R
+                        : k.Kind == ConsKind.NotIn ? path[k.T] != k.R
+                        : k.Kind == ConsKind.Ever ? (Array.IndexOf(path, k.R) >= 0) == k.V : true;
+                    Assert(holds, "fact holds in truth: " + f.Formal);
+                }
+            int sol5;
+            Assert(CaseGenerator.IsUniqueAllowingSecret(c5, out sol5), "Card5 unique sol=" + sol5);
+
+            // Same three questions to Blerimi: without forensics the honest-mistake rule keeps the case open.
+            string[] blerimi = { "B,2,-1,SH", "B,1,3", "B,1,0" };
+            var plain = new GameSession(LevelCards.Card5());
+            foreach (var step in blerimi) AskStep(plain, step);
+            Assert(plain.Eval.ViableCount > 1, "Card5 without forensics: still " + plain.Eval.ViableCount + " viable after 3 questions");
+
+            var g5 = new GameSession(LevelCards.Card5());
+            var k5 = g5.Case;
+            foreach (var o in k5.Objects) Assert(g5.ExamineObject(o.Id).Accepted, "examine " + o.Name);
+            Assert(g5.Spent == 0, "objects are free");
+            Assert(!g5.Eval.Candidate[k5.SuspectIndex("G")] && !g5.Eval.Candidate[k5.SuspectIndex("E")], "phone clears Genta, door register clears Elmazi");
+            foreach (var p in k5.Prints) Assert(g5.CollectPrint(p.Id), "collect print #" + p.Id);
+            var sent = g5.SendToLab();
+            Assert(sent.Count == k5.Prints.Count && g5.CountPrints(PrintStatus.InLab) == sent.Count, "all prints in lab");
+            var lab = g5.CompleteLab(sent);
+            Console.WriteLine("  " + lab.Message);
+            Assert(g5.CountPrints(PrintStatus.Analyzed) == k5.Prints.Count && g5.Spent == 0, "lab analyzed, still free");
+            Assert(!g5.Eval.Candidate[k5.SuspectIndex("F")], "Fatmiri cleared by dining-room print + movement graph");
+            foreach (var step in blerimi) Console.WriteLine("  " + step + " -> " + AskStep(g5, step).Statement.Text);
+            Assert(g5.Eval.ViableCount == 1 && g5.Eval.ViableK[0] == k5.Culprit, "only Blerimi remains");
+            g5.Accuse(k5.Culprit, k5.CrimeRoom, k5.CrimeTime);
+            Console.WriteLine("  phase=" + g5.Phase + " spent=" + g5.Spent + " stars=" + g5.Stars + " (budget " + k5.Budget + ", par " + k5.Par + ")");
+            Assert(g5.Phase == Phase.Won && g5.Spent <= k5.Par, "Card5 won within par using forensics");
+            bool factInChain = false;
+            foreach (var ch in g5.Verdict.Chain) foreach (var st in ch.Reason) if (st.IsFact) factInChain = true;
+            Assert(factInChain, "exclusion chain cites physical evidence");
+    }
+
     static void Main()
     {
         for (int k = 1; k <= 3; k++)
@@ -16,6 +72,8 @@ class Program
             int solutions;
             Assert(CaseGenerator.IsUnique(LevelCards.Card(k), new CspSolver(LevelCards.Card(k)), out solutions), "Karta " + k);
         }
+
+        CheckCard5();
 
         var c4 = LevelCards.Card4();
         Assert(c4.HasItem && !c4.CrimeTimeKnown, "Card4 is a real theft (item + unknown time)");

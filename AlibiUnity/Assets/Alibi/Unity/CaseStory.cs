@@ -45,6 +45,22 @@ namespace Alibi.Unity
                      + "Mori dosjen dhe zbriti nëpër Korridor e Shkallë. Dosja u gjet në xhepin e palltos së tij."
         };
 
+        // Karta 5 — finalja: hetim me prova fizike (objekte, Vizioni Forensik, laboratori).
+        static readonly Story Karta5 = new Story
+        {
+            Heading = "KARTA 5 · FAJTORI",
+            Slides = new[]
+            {
+                new[] { "✦", "Dosja më e vështirë", "Gardiani i natës u gjet i vdekur në Bodrum, në 23:00. Vila ishte e mbyllur nga brenda: fajtori është mes gjashtë njerëzve që ishin aty." },
+                new[] { "!", "Dëshmitë nuk mjaftojnë", "Sonte një dëshmitar i ndershëm do të gabojë një herë, ndaj një kontradiktë e vetme mund të jetë ai gabim. Me vetëm 9 pyetje, do të të duhen edhe provat fizike." },
+                new[] { "?", "Objektet flasin", "Afrohu sendeve që shkëlqejnë dhe kliko për t'i parë nga afër. Disa janë prova të vërteta, disa vetëm të duken të rëndësishme. Ekzaminimi është falas." },
+                new[] { "◉", "Vizioni Forensik", "Shtyp F: shfaqen gjurmët e gishtave që syri nuk i sheh. Mblidhi dhe dërgoji në laborator. Rezultati vjen pas 3 minutash; ndërkohë vazhdo hetimin." },
+                new[] { "★", "Prova nuk gënjen", "Një gjurmë me emër është fakt: ai person ka qenë në atë dhomë. Kur një deklaratë e kundërshton, dikush po gënjen. Buxheti: 9 pyetje." }
+            },
+            Epilogue = "Blerimi, shoferi, tha se nuk kishte lëvizur nga Salloni gjithë mbrëmjen. Gjurma e tij në parmakun e shkallëve e rrëzoi alibinë: në 22:00 ishte në Shkallë "
+                     + "dhe në 23:00 zbriti në Bodrum. Thika ishte fshirë, por gjurma në parmak mbeti. Familja Dushku më në fund mund të kthehet në shtëpi."
+        };
+
         public static Story For(CaseDefinition c)
         {
             if (c == null) return null;
@@ -52,6 +68,7 @@ namespace Alibi.Unity
             {
                 case "karta3": return Karta3;
                 case "karta4": return Karta4;
+                case "karta5": return Karta5;
                 default: return null;
             }
         }

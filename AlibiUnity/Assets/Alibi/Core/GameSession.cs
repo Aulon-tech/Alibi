@@ -71,6 +71,11 @@ namespace Alibi.Core
         public readonly HashSet<int> Flagged = new HashSet<int>();
         public readonly List<Conflict> Conflicts = new List<Conflict>();
         public readonly List<PhysicalClue> FoundClues = new List<PhysicalClue>();
+        // Karta 5: provat fizike të njohura deri tani (objekte të ekzaminuara, gjurmë të analizuara).
+        public readonly List<Statement> Facts = new List<Statement>();
+        public readonly HashSet<int> Examined = new HashSet<int>();
+        readonly Dictionary<int, PrintStatus> printState = new Dictionary<int, PrintStatus>();
+        readonly Dictionary<int, Statement> printFacts = new Dictionary<int, Statement>();
         public Phase Phase { get; private set; }
         public int Spent { get; private set; }
         public EvalResult Eval { get; private set; }
@@ -86,14 +91,33 @@ namespace Alibi.Core
             if (c.PathRooms == null) c.Prepare();
             Solver = new CspSolver(c);
             Phase = Phase.CaseLoaded;
-            Eval = Solver.Evaluate(Statements);
+            Eval = Solver.Evaluate(SolverStatements);
             Domains.Update(Eval);
+        }
+
+        // Deklaratat + faktet: kjo është ajo që merr parasysh zgjidhësi.
+        public List<Statement> SolverStatements
+        {
+            get
+            {
+                var all = new List<Statement>(Statements.Count + Facts.Count);
+                all.AddRange(Statements);
+                all.AddRange(Facts);
+                return all;
+            }
+        }
+
+        public Statement FindStatement(int id)
+        {
+            foreach (var st in Statements) if (st.Id == id) return st;
+            foreach (var st in Facts) if (st.Id == id) return st;
+            return null;
         }
 
         void RebuildSolver()
         {
             Solver = new CspSolver(Case);
-            Eval = Solver.Evaluate(Statements);
+            Eval = Solver.Evaluate(SolverStatements);
             Domains.Update(Eval);
         }
 
@@ -177,7 +201,7 @@ namespace Alibi.Core
                 Cost = QuestionEngine.Cost(q.Type),
                 IsMistake = answer.IsMistake
             };
-            var conflict = Solver.ConflictFor(Statements, st, Flagged);
+            var conflict = Solver.ConflictFor(SolverStatements, st, Flagged);
             var before = Eval;
             Statements.Add(st);
             Spent += st.Cost;
@@ -186,7 +210,7 @@ namespace Alibi.Core
                 Conflicts.Add(conflict);
                 foreach (var id in conflict.StatementIds) Flagged.Add(id);
             }
-            Eval = Solver.Evaluate(Statements, before);
+            Eval = Solver.Evaluate(SolverStatements, before);
             outcome.Changes = Domains.Update(Eval);
             for (int k = 0; k < Case.N; k++) if (before.Candidate[k] && !Eval.Candidate[k]) outcome.NewlyCleared.Add(k);
             for (int t = 0; t < Case.T; t++) if (before.TimeCandidate[t] && !Eval.TimeCandidate[t]) outcome.NewlyClearedTimes.Add(t);
@@ -254,7 +278,7 @@ namespace Alibi.Core
             }
             else
             {
-                Eval = Solver.Evaluate(Statements, before);
+                Eval = Solver.Evaluate(SolverStatements, before);
                 Domains.Update(Eval);
             }
             outcome.Accepted = true;
@@ -314,7 +338,7 @@ namespace Alibi.Core
             AccusedPerson = person;
             AccusedRoom = room;
             AccusedTime = time;
-            Verdict = Solver.Verify(Statements, person, room, time);
+            Verdict = Solver.Verify(SolverStatements, person, room, time);
             Phase = Verdict.Won ? Phase.Won : Phase.Lost;
             outcome.Accepted = true;
             outcome.Verdict = Verdict;
@@ -364,14 +388,127 @@ namespace Alibi.Core
             return list;
         }
 
+        // ==================== FORENSIKA (Karta 5) ====================
+        // Asnjë nga këto nuk kushton nga buxheti: kostoja e laboratorit është pritja në kohë reale.
+
+        public PrintStatus PrintStatusOf(int printId)
+        {
+            PrintStatus st;
+            return printState.TryGetValue(printId, out st) ? st : PrintStatus.Hidden;
+        }
+
+        public int CountPrints(PrintStatus status)
+        {
+            int n = 0;
+            foreach (var p in Case.Prints) if (PrintStatusOf(p.Id) == status) n++;
+            return n;
+        }
+
+        public bool IsExamined(int objectId)
+        {
+            return Examined.Contains(objectId);
+        }
+
+        // Ekzaminon një objekt. Nëse është provë e vërtetë, shtohet si fakt në deduksion.
+        public AskOutcome ExamineObject(int objectId)
+        {
+            var outcome = new AskOutcome();
+            var o = Forensics.Object(Case, objectId);
+            if (o == null) { outcome.Message = "Objekt i panjohur."; return outcome; }
+            if (IsOver) { outcome.Message = "Rasti është mbyllur."; return outcome; }
+            outcome.Accepted = true;
+            if (!Examined.Add(objectId))
+            {
+                outcome.Duplicate = true;
+                outcome.Message = o.Name + ": e ke ekzaminuar më parë.";
+                return outcome;
+            }
+            Begin();
+            var fact = Forensics.ObjectFact(Case, o, Forensics.FactIdBase + 100 + o.Id);
+            if (fact != null) ApplyFact(fact, outcome);
+            outcome.Message = o.Name + ": " + o.Finding;
+            return outcome;
+        }
+
+        public bool CollectPrint(int printId)
+        {
+            if (IsOver || Forensics.Print(Case, printId) == null) return false;
+            if (PrintStatusOf(printId) != PrintStatus.Hidden) return false;
+            Begin();
+            printState[printId] = PrintStatus.Collected;
+            return true;
+        }
+
+        // Dërgon në laborator të gjitha gjurmët e mbledhura që ende nuk janë analizuar.
+        public List<int> SendToLab()
+        {
+            var sent = new List<int>();
+            if (IsOver) return sent;
+            foreach (var p in Case.Prints)
+            {
+                if (PrintStatusOf(p.Id) != PrintStatus.Collected) continue;
+                printState[p.Id] = PrintStatus.InLab;
+                sent.Add(p.Id);
+            }
+            return sent;
+        }
+
+        // Rezultatet e laboratorit: çdo gjurmë me emër bëhet fakt «ka qenë në këtë dhomë».
+        public AskOutcome CompleteLab(IList<int> printIds)
+        {
+            var outcome = new AskOutcome { Accepted = true };
+            int named = 0, unknown = 0;
+            foreach (var id in printIds)
+            {
+                if (PrintStatusOf(id) != PrintStatus.InLab) continue;
+                printState[id] = PrintStatus.Analyzed;
+                var p = Forensics.Print(Case, id);
+                if (p == null) continue;
+                if (p.Unknown) { unknown++; continue; }
+                named++;
+                var fact = Forensics.PrintFact(Case, p, Forensics.FactIdBase + 200 + p.Id);
+                printFacts[p.Id] = fact;
+                ApplyFact(fact, outcome);
+            }
+            outcome.Message = "Rezultatet e laboratorit kanë ardhur! " + named + " me emër"
+                + (unknown > 0 ? ", " + unknown + (unknown == 1 ? " e panjohur." : " të panjohura.") : ".");
+            return outcome;
+        }
+
+        public Statement FactForPrint(int printId)
+        {
+            Statement st;
+            return printFacts.TryGetValue(printId, out st) ? st : null;
+        }
+
+        void ApplyFact(Statement fact, AskOutcome outcome)
+        {
+            if (IsOver) return;
+            var before = Eval;
+            var conflict = Solver.ConflictFor(SolverStatements, fact, Flagged);
+            Facts.Add(fact);
+            if (conflict != null)
+            {
+                Conflicts.Add(conflict);
+                foreach (var id in conflict.StatementIds) Flagged.Add(id);
+                outcome.Conflict = conflict;
+            }
+            Eval = Solver.Evaluate(SolverStatements, before);
+            outcome.Changes.AddRange(Domains.Update(Eval));
+            for (int k = 0; k < Case.N; k++) if (before.Candidate[k] && !Eval.Candidate[k] && !outcome.NewlyCleared.Contains(k)) outcome.NewlyCleared.Add(k);
+            for (int t = 0; t < Case.T; t++) if (before.TimeCandidate[t] && !Eval.TimeCandidate[t] && !outcome.NewlyClearedTimes.Contains(t)) outcome.NewlyClearedTimes.Add(t);
+            outcome.Statement = fact;
+        }
+
         public string ConflictText(Conflict cf)
         {
             if (cf == null) return "";
             var parts = new List<string>();
             foreach (var id in cf.StatementIds)
             {
-                var st = Statements[id - 1];
-                parts.Add("#" + id + " " + Case.Suspects[st.Suspect].Def);
+                var st = FindStatement(id);
+                if (st == null) continue;
+                parts.Add(st.IsFact ? "prova fizike «" + st.QuestionText + "»" : "#" + id + " " + Case.Suspects[st.Suspect].Def);
             }
             string text = "Këto deklarata nuk mund të jenë të gjitha të vërteta: " + string.Join(", ", parts.ToArray());
             if (cf.InvolvesCrimeFact && Case.HasItem)

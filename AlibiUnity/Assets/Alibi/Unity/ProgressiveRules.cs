@@ -25,7 +25,16 @@ namespace Alibi.Unity
             { "duplicate", new[] { "PYETJE E PËRSËRITUR", "Këtë pyetje e ke bërë më parë. Përgjigja nuk sjell informacion të ri, por kostoja humbet." } },
             { "accuse_ready", new[] { "GATI PËR AKUZË", "Mbeti vetëm një kandidat. Shtyp Akuzo për të mbërritur rastin." } },
             { "crime_time", new[] { "ORA E KRIMIT", "Ora e krimit është e panjohur në këtë nivel. Duhet ta gjesh me pyetje." } },
+            { "forensics_start", new[] { "MJETE TË REJA", "Kliko objektet që shkëlqejnë kur afrohesh. Shtyp F për Vizionin Forensik: mblidh gjurmët dhe dërgoji në laborator. Të gjitha janë falas." } },
+            { "lab_sent", new[] { "LABORATORI", "Rezultati vjen pas 3 minutash. Vazhdo të pyesësh dhe të mbledhësh gjurmë ndërkohë." } },
+            { "fact_conflict", new[] { "PROVA NUK GËNJEN", "Një provë fizike kundërshton një deklaratë. Prova është fakt: deklarata vjen nga fajtori ose nga gabimi i vetëm i lejuar." } },
         };
+
+        // Karta 5: këshilla për provat fizike (thirren nga GameManager).
+        public void OnForensic(string key)
+        {
+            Show(key);
+        }
 
         public void OnQuestionAsked(AskOutcome outcome)
         {

@@ -59,6 +59,14 @@ namespace Alibi.Unity
 
         public Transform CanvasTransform { get { return canvas != null ? canvas.transform : null; } }
 
+        // --- Karta 5: forensika ---
+        ForensicSystem forensics;
+        ObjectInteraction objectsUi;
+        LabController lab;
+        public CameraRig Rig { get { return rig; } }
+        public LabController Lab { get { return lab; } }
+        public bool VisionOn { get { return forensics != null && forensics.VisionOn; } }
+
         void Start()
         {
             caseDef = AlibiFlow.PendingCase ?? LevelCards.Card(AlibiFlow.NextCard());
@@ -88,6 +96,11 @@ namespace Alibi.Unity
         void BuildWorld()
         {
             villa = MapBuilder.Build(transform, caseDef);
+            if (caseDef.HasForensics)
+            {
+                ObjectInteraction.BuildProps(villa);
+                ForensicSystem.BuildProps(villa);
+            }
             HouseDressing.Build(villa);
             HouseDressing.SetResidentsMode(villa, ResidentsMode.Always);
 
@@ -280,6 +293,16 @@ namespace Alibi.Unity
             interrogation = new InterrogationPanel(this);
             panels = new GamePanels(this);
             progressiveRules = new ProgressiveRules(this);
+
+            if (caseDef.HasForensics)
+            {
+                forensics = gameObject.AddComponent<ForensicSystem>();
+                forensics.Init(this, villa, root);
+                objectsUi = gameObject.AddComponent<ObjectInteraction>();
+                objectsUi.Init(this, villa, root);
+                lab = gameObject.AddComponent<LabController>();
+                lab.Init(this, root, BarH);
+            }
         }
 
         void BuildCameraControls()
@@ -364,6 +387,7 @@ namespace Alibi.Unity
             bool tabDown = false;
             bool eDown = false;
             bool escDown = false;
+            bool fDown = false;
 
 #if ENABLE_INPUT_SYSTEM
             var kb = UnityEngine.InputSystem.Keyboard.current;
@@ -372,14 +396,18 @@ namespace Alibi.Unity
                 tabDown = kb.tabKey.wasPressedThisFrame;
                 eDown = kb.eKey.wasPressedThisFrame;
                 escDown = kb.escapeKey.wasPressedThisFrame;
+                fDown = kb.fKey.wasPressedThisFrame;
             }
 #else
             tabDown = Input.GetKeyDown(KeyCode.Tab);
             eDown = Input.GetKeyDown(KeyCode.E);
             escDown = Input.GetKeyDown(KeyCode.Escape);
+            fDown = Input.GetKeyDown(KeyCode.F);
 #endif
+            if (fDown && forensics != null && !Session.IsOver) ToggleVision();
             if (escDown)
             {
+                if (objectsUi != null && objectsUi.IsOpen) { objectsUi.Close(); return; }
                 if (showRight) { ToggleRight(false); return; }
                 if (showDeduction) { ToggleDeduction(); return; }
             }
@@ -680,6 +708,9 @@ namespace Alibi.Unity
             nearSuspect = -1;
             deductionPanel.gameObject.SetActive(false);
             rightOverlayRoot.gameObject.SetActive(false);
+            if (lab != null) lab.ResetAll();
+            if (objectsUi != null) objectsUi.Close();
+            if (forensics != null) forensics.SetVision(false);
             CloseOverlay();
             RefreshAll();
             if (announce) Panels.Toast(canvas.transform, "Rasti u rihap me të njëjtin seed (T11). Buxheti u kthye në " + caseDef.Budget + ".", Theme.Gold, 3.5f);
@@ -689,6 +720,7 @@ namespace Alibi.Unity
 
         public void RefreshAll()
         {
+            if (forensics != null) forensics.Refresh();
             BuildTopBar();
             BuildHud();
             board.Refresh(currentTime, Truth);
@@ -787,6 +819,25 @@ namespace Alibi.Unity
             tabBtn.Rect.anchoredPosition = new Vector2(14, 60);
             tabBtn.Rect.sizeDelta = new Vector2(180, 34);
             FTUEController.Register("hud_tab_hint", tabBtn.Rect);
+
+            if (forensics != null)
+            {
+                // Karta 5: Vizioni Forensik (falas) dhe gjurmët e mbledhura
+                var vision = UI.Button(hudHost, VisionOn ? "Vizioni Forensik · ON" : "Vizioni Forensik · F", VisionOn ? BtnStyle.ChipOn : BtnStyle.Dark, () => { ToggleVision(); }, 14, 8);
+                vision.Rect.anchorMin = vision.Rect.anchorMax = new Vector2(0, 0);
+                vision.Rect.pivot = new Vector2(0, 0);
+                vision.Rect.anchoredPosition = new Vector2(200, 60);
+                vision.Rect.sizeDelta = new Vector2(210, 34);
+                if (!VisionOn) vision.Background.color = new Color(0.12f, 0.08f, 0.3f, 0.85f);
+                int collected = Session.CountPrints(PrintStatus.Collected);
+                int total = caseDef.Prints.Count - Session.CountPrints(PrintStatus.Hidden);
+                string pl = "Gjurmët (" + total + ")" + (collected > 0 ? "  <color=#B9A8FF>●</color>" : "");
+                var prints = UI.Button(hudHost, pl, BtnStyle.Dark, OpenEvidence, 14, 8);
+                prints.Rect.anchorMin = prints.Rect.anchorMax = new Vector2(0, 0);
+                prints.Rect.pivot = new Vector2(0, 0);
+                prints.Rect.anchoredPosition = new Vector2(416, 60);
+                prints.Rect.sizeDelta = new Vector2(150, 34);
+            }
         }
 
         void BuildRoomCard()
@@ -1123,6 +1174,79 @@ namespace Alibi.Unity
             if (r >= 0) FTUEController.NotifyAction("room_clicked");
         }
 
+        // ==================== FORENSIKA (Karta 5) ====================
+        public void ToggleVision()
+        {
+            if (forensics == null) return;
+            forensics.SetVision(!forensics.VisionOn);
+            BuildHud();
+        }
+
+        public void ExamineObject(int id)
+        {
+            if (Session == null || objectsUi == null) return;
+            var o = Forensics.Object(caseDef, id);
+            if (o == null) return;
+            var outcome = Session.ExamineObject(id);
+            if (!outcome.Accepted)
+            {
+                Panels.Toast(canvas.transform, outcome.Message, Theme.Red, 3f);
+                return;
+            }
+            objectsUi.ShowCloseUp(o, outcome);
+            AfterForensicChange(outcome);
+        }
+
+        public void CollectPrint(int id)
+        {
+            if (Session == null || !Session.CollectPrint(id)) return;
+            var p = Forensics.Print(caseDef, id);
+            Panels.Toast(canvas.transform, Forensics.PrintLabel(caseDef, p) + " u mblodh · Pa analizuar", new Color(0.62f, 0.52f, 1f), 2.5f);
+            RefreshAll();
+        }
+
+        public void SendToLab()
+        {
+            if (lab == null) return;
+            int n = lab.Send();
+            if (n == 0)
+            {
+                Panels.Toast(canvas.transform, "Nuk ka gjurmë të reja për laboratorin. Mblidhi me Vizionin Forensik.", Theme.Text, 3f);
+                return;
+            }
+            Panels.Toast(canvas.transform, n + (n == 1 ? " gjurmë u dërgua" : " gjurmë u dërguan") + " në laborator. Rezultati vjen pas " + LabController.Format(caseDef.LabSeconds) + ".", new Color(0.62f, 0.52f, 1f), 3.5f);
+            progressiveRules.OnForensic("lab_sent");
+            RefreshAll();
+        }
+
+        public void OnLabResult(AskOutcome outcome)
+        {
+            if (outcome == null) return;
+            string extra = "";
+            if (outcome.NewlyCleared.Count > 0)
+            {
+                var names = new List<string>();
+                foreach (var k in outcome.NewlyCleared) names.Add(caseDef.Suspects[k].Def);
+                extra = " " + QuestionEngine.JoinNames(names) + (names.Count > 1 ? " dolën" : " doli") + " jashtë dyshimit.";
+            }
+            Panels.Toast(canvas.transform, outcome.Message + extra, new Color(0.72f, 0.62f, 1f), 5f);
+            AfterForensicChange(outcome);
+        }
+
+        void AfterForensicChange(AskOutcome outcome)
+        {
+            if (outcome != null && outcome.Conflict != null) progressiveRules.OnForensic("fact_conflict");
+            if (outcome != null && outcome.Changes.Count > 0) board.Refresh(currentTime, Truth);
+            RefreshAll();
+        }
+
+        public void OpenEvidence()
+        {
+            tab = 1;
+            ToggleRight(true);
+            if (rightScroll != null) rightScroll.verticalNormalizedPosition = 1f;
+        }
+
         void ShowOverlay(int kind)
         {
             UI.Clear(overlayRoot);
@@ -1164,6 +1288,7 @@ namespace Alibi.Unity
             Session.Begin();
             CloseOverlay();
             RefreshAll();
+            if (caseDef.HasForensics) progressiveRules.OnForensic("forensics_start");
             // FTUE: disabled — vizualisht i thyer (magenta), duhet fix ne FTUEController para ri-aktivizimit
             // if (caseDef.CardNumber == 1) FTUEController.StartCard1(null);
         }

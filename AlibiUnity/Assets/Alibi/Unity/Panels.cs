@@ -280,6 +280,7 @@ namespace Alibi.Unity
             UI.LabelAt(droot, "Dosja e dëshmive", Theme.Serif, 30, Theme.ParchInk, dpad, iy, dw - 150, 40);
             UI.LabelAt(droot, S.Statements.Count + (S.Statements.Count == 1 ? " deklaratë" : " deklarata"), Theme.Sans, 14, Theme.ParchMuted, dpad, iy + 12, dw, 20, TextAnchor.UpperRight);
             iy += 48;
+            if (C.HasForensics) iy = ForensicSection(droot, dpad, iy, dw);
             if (S.Statements.Count == 0)
             {
                 iy += Panels.Paragraph(droot, "Ende asnjë deklaratë. Çdo përgjigje ruhet këtu vetë, pa shënime në letër.", Theme.Sans, 15, Theme.ParchMuted, dpad, iy, dw) + 10;
@@ -331,8 +332,96 @@ namespace Alibi.Unity
             return iy;
         }
 
+        // Karta 5: gjurmët e gishtave, laboratori dhe objektet e ekzaminuara.
+        float ForensicSection(Transform droot, float dpad, float iy, float dw)
+        {
+            var violet = Theme.Hex("#4B3A8C");
+            UI.LabelAt(droot, "GJURMË GISHTASH", Theme.Mono, 13, violet, dpad, iy, dw, 18);
+            int collected = S.CountPrints(PrintStatus.Collected);
+            int inLab = S.CountPrints(PrintStatus.InLab);
+            iy += 22;
+
+            bool any = false;
+            foreach (var p in C.Prints)
+            {
+                var status = S.PrintStatusOf(p.Id);
+                if (status == PrintStatus.Hidden) continue;
+                any = true;
+                var row = UI.Panel(droot, "Print", new Color(0.29f, 0.23f, 0.55f, 0.08f), 8, false);
+                UI.Border(row.transform, Theme.WithAlpha(violet, 0.35f), 8);
+                float rw = dw, ry = 8;
+                UI.LabelAt(row.transform, Forensics.PrintLabel(C, p), Theme.SansSemi, 14, Theme.ParchInk, 12, ry, rw - 170, 20);
+                string st; Color col;
+                switch (status)
+                {
+                    case PrintStatus.Collected: st = "Pa analizuar"; col = Theme.ParchMuted; break;
+                    case PrintStatus.InLab: st = "Në laborator…"; col = violet; break;
+                    default: st = "— " + Forensics.MatchName(C, p); col = p.Unknown ? Theme.ParchMuted : Theme.Hex("#1F4E79"); break;
+                }
+                UI.LabelAt(row.transform, st, Theme.SansBold, 14, col, rw - 165, ry, 153, 20, TextAnchor.UpperRight);
+                ry += 24;
+                if (status == PrintStatus.Analyzed)
+                {
+                    var fact = S.FactForPrint(p.Id);
+                    string note = fact != null ? fact.Formal + " · " + C.Suspects[p.Suspect].Def + " ka qenë në " + C.Rooms[p.Room].Loc + " të paktën një herë."
+                                               : "Gjurma nuk përputhet me askënd në vilë: mund të jetë e vjetër. Mos i beso shumë.";
+                    ry += Panels.Paragraph(row.transform, note, fact != null ? Theme.Mono : Theme.Sans, 12, fact != null ? Theme.Hex("#7A5A22") : Theme.ParchMuted, 12, ry, rw - 24) + 2;
+                }
+                ry += 6;
+                UI.Place(row.rectTransform, dpad, iy, dw, ry);
+                iy += ry + 6;
+            }
+            if (!any)
+            {
+                iy += Panels.Paragraph(droot, "Ndiz Vizionin Forensik (F) dhe kliko gjurmët që shkëlqejnë për t'i mbledhur. Vizioni është falas.", Theme.Sans, 14, Theme.ParchMuted, dpad, iy, dw) + 6;
+            }
+
+            var lab = gm.Lab;
+            if (lab != null && lab.Busy)
+            {
+                iy += Panels.Paragraph(droot, "Laboratori po punon: rezultati vjen pas " + LabController.Format(lab.Remaining) + ". Vazhdo hetimin ndërkohë.", Theme.SansSemi, 14, violet, dpad, iy, dw) + 6;
+            }
+            if (collected > 0 && !S.IsOver)
+            {
+                var send = UI.Button(droot, "Dërgo në Laborator (" + collected + ")", BtnStyle.Parchment, gm.SendToLab, 15, 10);
+                UI.Place(send.Rect, dpad, iy + 2, 260, 42);
+                UI.LabelAt(droot, "3 minuta pritje, pa kosto nga buxheti", Theme.Sans, 12, Theme.ParchMuted, dpad + 272, iy + 14, dw - 272, 18);
+                iy += 52;
+            }
+
+            // Objektet e ekzaminuara
+            bool anyObj = false;
+            foreach (var o in C.Objects)
+            {
+                if (!S.IsExamined(o.Id)) continue;
+                if (!anyObj)
+                {
+                    iy += 6;
+                    UI.LabelAt(droot, "OBJEKTE TË EKZAMINUARA", Theme.Mono, 13, Theme.ParchMuted, dpad, iy, dw, 18);
+                    iy += 22;
+                    anyObj = true;
+                }
+                var row = UI.Panel(droot, "Object", new Color(1f, 1f, 1f, 0.34f), 8, false);
+                UI.Border(row.transform, Theme.WithAlpha(Theme.ParchInk, 0.2f), 8);
+                float ry = 8;
+                UI.LabelAt(row.transform, o.Name + " · " + C.Rooms[o.Room].Name, Theme.SansSemi, 14, Theme.ParchInk, 12, ry, dw - 24, 20);
+                ry += 22;
+                ry += Panels.Paragraph(row.transform, o.Finding, Theme.Sans, 13, Theme.ParchInk, 12, ry, dw - 24) + 2;
+                string tag = o.IsClue ? "Provë e vërtetë · " + o.Formal : "Nuk e ngushton dyshimin";
+                ry += Panels.Paragraph(row.transform, tag, o.IsClue ? Theme.Mono : Theme.Sans, 12, o.IsClue ? Theme.Hex("#1F4E79") : Theme.ParchMuted, 12, ry, dw - 24) + 8;
+                UI.Place(row.rectTransform, dpad, iy, dw, ry);
+                iy += ry + 6;
+            }
+            iy += 10;
+            var sep = UI.Panel(droot, "Sep", Theme.WithAlpha(Theme.ParchInk, 0.18f), 0, false);
+            UI.Place(sep.rectTransform, dpad, iy, dw, 1);
+            iy += 12;
+            return iy;
+        }
+
         string StatementLine(Statement st)
         {
+            if (st.IsFact) return "Provë fizike: " + st.Text;
             return "#" + st.Id + " " + C.Suspects[st.Suspect].Def + ": «" + st.Text + "»";
         }
 

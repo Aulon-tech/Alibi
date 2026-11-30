@@ -241,7 +241,11 @@ namespace Alibi.Unity
                 var last = session.Conflicts[session.Conflicts.Count - 1];
                 if (last.At == session.Statements.Count)
                 {
-                    foreach (var id in last.StatementIds) conflictSuspects.Add(session.Statements[id - 1].Suspect);
+                    foreach (var id in last.StatementIds)
+                    {
+                        var st = session.FindStatement(id);
+                        if (st != null && !st.IsFact) conflictSuspects.Add(st.Suspect);
+                    }
                 }
             }
             var steps = new List<Action>();

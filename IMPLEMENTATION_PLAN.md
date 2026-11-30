@@ -503,3 +503,29 @@ Will be completed after implementation with status for each:
 **Skedarë të rinj:** `CaseStory.cs` (tekstet), `CaseScene.cs` (skenat e krimit). `IntroVideo.PlayStory` luan rrëfimin; butoni «Rrëfimi ▸» në përmbledhje e rihap.
 
 **Pa verifikuar në Unity:** kodi kompilohet kundër DLL-ve të Unity 6000.6 (me dhe pa Input System), por nuk është provuar në Play.
+
+---
+
+## Phase 13: Pjesa 2 — Karta 5 Forensika (objekte, gjurmë gishtash, laborator)
+
+**Pse duhet:** Karta 5 ka një dëshmitar të ndershëm që gabon një herë. Kjo do të thotë se çdo deklaratë e vetme mund të jetë «gabimi»,
+prandaj vetëm me pyetje rasti mbetet i hapur. Provat fizike janë **fakte** (`Statement.IsFact`): zgjidhësi nuk i hedh kurrë poshtë,
+as si gënjeshtër, as si gabim. Kur një provë kundërshton një deklaratë, ajo deklaratë duhet të jetë gënjeshtra ose gabimi i vetëm.
+
+| Pjesa | Skedari | Çfarë bën |
+|-------|---------|-----------|
+| Modeli | `Core/Forensics.cs` | `ForensicObject`, `Fingerprint`, `PrintStatus`, faktet (Ever/In) |
+| Zgjidhësi | `Core/CspSolver.cs` | faktet nuk anashkalohen dhe nuk hiqen si «gabim i dëshmitarit» |
+| Sesioni | `Core/GameSession.cs` | `ExamineObject`, `CollectPrint`, `SendToLab`, `CompleteLab`, `SolverStatements` |
+| Karta 5 | `Core/LevelCards.cs` → `Card5Forensics` | 7 objekte (2 prova, 5 të rreme), 8 gjurmë (6 me emër, 2 «I panjohur»), par 5 |
+| Vizioni | `Unity/ForensicSystem.cs` | F = Vizioni Forensik (ngjyrim blu-vjollcë 15%), gjurmë procedurale, mbledhje me klikim |
+| Laboratori | `Unity/LabController.cs` | 3:00 në kohë reale në shiritin sipër, disa dërgesa njëherësh, njoftim me zë |
+| Objektet | `Unity/ObjectInteraction.cs` | thikë, gotë, pusullë, telefon, orë; shkëlqim kur afrohesh; pamje nga afër |
+| UI | `GameManager.cs`, `Panels.cs` | butonat «Vizioni Forensik · F» dhe «Gjurmët», seksioni «Gjurmë gishtash», «Dërgo në Laborator» |
+| Rrëfimi | `Unity/CaseStory.cs` | hyrja dhe mbyllja e Kartës 5 me mjetet e reja |
+
+**Rruga e provuar** (`tools/AlibiVerify`): objektet (Telefoni i Gentës, Regjistri i derës) nxjerrin Gentën dhe Elmazin; gjurma e Fatmirit
+në Dhomën e ngrënies + grafi e nxjerr Fatmirin; gjurma e Blerimit në parmakun e shkallëve + 3 pyetje Blerimit (Q2 Shkallë, Q1 23:00,
+Q1 20:00) e lënë vetëm Blerimin. Akuza fitohet me 3 pyetje (buxheti 9, par 5). Pa forensikë, të njëjtat pyetje nuk mjaftojnë.
+
+**Pa verifikuar në Unity:** kodi kompilohet kundër DLL-ve të Unity 6000.6, por nuk është provuar në Play (pa licencë batchmode këtu).

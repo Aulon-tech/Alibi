@@ -393,7 +393,7 @@ namespace Alibi.Core
                 Premise = "Gardiani i natës u gjet i vdekur në Bodrum, në 23:00. Vila ishte e mbyllur nga brenda — askush nuk hyri, askush nuk doli. Fajtori është mes gjashtë personave që ishin brenda.",
                 Hours = HoursL4,
                 Budget = 9,
-                Par = 7,
+                Par = 5, // rruga me provat forensike (tools/AlibiVerify); pa to, të njëjtat pyetje nuk mjaftojnë
                 Type = CaseType.Vrasja,
                 ErrorsAllowed = 1
             };
@@ -463,12 +463,92 @@ namespace Alibi.Core
                 RevealsSecret = false
             });
 
+            Card5Forensics(c);
+
             BaseRules(c);
             c.Rules.Add("Në çdo orë, secili mund të shkojë vetëm në një dhomë fqinje. Dhomat fqinje: " + Villa.EdgeList(c) + ".");
             c.Rules.Add("Kujdes: një dëshmitar i ndershëm gabon një herë pa dashje. Një kontradiktë e vetme nuk mjafton për ta fajësuar.");
             c.Rules.Add("Butoni «Kërko» (1 pikë) kontrollon një dhomë për indice fizike.");
+            c.Rules.Add("Objektet në dhoma dhe Vizioni Forensik janë falas. Gjurmët e mbledhura dërgohen në laborator: rezultati vjen pas 3 minutash.");
+            c.Rules.Add("Provat fizike janë fakte: ndryshe nga deklaratat, nuk gënjejnë dhe nuk gabojnë. Por jo çdo objekt ka lidhje me krimin.");
             c.Prepare();
             return c;
+        }
+
+        // ---------------------------------------------------------------- Karta 5 · Forensika
+        // Objektet dhe gjurmët përputhen me tabelën e së vërtetës së Kartës 5 (shih sipër).
+        // Pozicionet janë në metra nga qoshja e dhomës, mbi mobiljet e HouseDressing.
+        static void Card5Forensics(CaseDefinition c)
+        {
+            int A = c.SuspectIndex("A"), B = c.SuspectIndex("B"), D = c.SuspectIndex("D");
+            int E = c.SuspectIndex("E"), F = c.SuspectIndex("F"), G = c.SuspectIndex("G");
+            int ho = c.RoomIndex("HO"), sa = c.RoomIndex("SA"), bi = c.RoomIndex("BI"), dn = c.RoomIndex("DN");
+            int ku = c.RoomIndex("KU"), sh = c.RoomIndex("SH"), ko = c.RoomIndex("KO"), zy = c.RoomIndex("ZY"), bo = c.RoomIndex("BO");
+
+            // ---- Objekte (falas, menjëherë) ----
+            c.Objects.Add(new ForensicObject
+            {
+                Id = 1, Room = ko, Name = "Telefoni i Gentës", Look = "phone", U = 6.6f, V = 0.9f, Y = 0.93f,
+                Description = "Një telefon i harruar mbi konsolën e Korridorit, ende i ndezur.",
+                Finding = "Thirrja e fundit u bë në 23:02, me sinjal nga Korridori. Genta ishte në Korridor në 23:00.",
+                IsClue = true,
+                Facts = new[] { Constraint.In(G, 3, ko) },
+                Formal = "Genta(23:00) = Korridori"
+            });
+            c.Objects.Add(new ForensicObject
+            {
+                Id = 2, Room = bo, Name = "Thika e kuzhinës", Look = "knife", U = 3.0f, V = 3.5f, Y = 0.02f, Yaw = 30f,
+                Description = "Arma e krimit, në dyshemenë e Bodrumit.",
+                Finding = "Doreza është fshirë me kujdes: asnjë gjurmë. Thika vjen nga Kuzhina, por kushdo mund ta merrte gjatë mbrëmjes.",
+                IsClue = false
+            });
+            c.Objects.Add(new ForensicObject
+            {
+                Id = 3, Room = ho, Name = "Ora e murit", Look = "clock", U = 3.0f, V = 11.85f, Y = 2.0f, Yaw = 180f,
+                Description = "Ora e madhe e Hollit.",
+                Finding = "Akrepat tregojnë 22:50. Ora mbetet prapa çdo natë: nuk thotë asgjë për krimin.",
+                IsClue = false
+            });
+            c.Objects.Add(new ForensicObject
+            {
+                Id = 4, Room = sa, Name = "Kupa e verës", Look = "glass", U = 4.9f, V = 6.25f, Y = 0.66f,
+                Description = "Një kupë vere gjysmë e pirë, me gjurmë buzëkuqi.",
+                Finding = "Dikush pushoi këtu gjatë mbrëmjes. Salloni ishte plot gjithë natën: kjo nuk e ngushton dyshimin.",
+                IsClue = false
+            });
+            c.Objects.Add(new ForensicObject
+            {
+                Id = 5, Room = dn, Name = "Pusulla e grisur", Look = "note", U = 6.9f, V = 6.3f, Y = 0.73f, Yaw = 15f,
+                Description = "Një copë letre e grisur mbi tavolinën e ngrënies.",
+                Finding = "«Takohemi pas darkës — E.» Duket si takim i fshehtë, por darka mbaroi në 20:30 dhe Bodrumi nuk përmendet. Nuk provon asgjë.",
+                IsClue = false
+            });
+            c.Objects.Add(new ForensicObject
+            {
+                Id = 6, Room = bo, Name = "Fletorja e gardianit", Look = "note", U = 6.0f, V = 0.62f, Y = 1.13f,
+                Description = "Blloku i shënimeve të gardianit, mbi raftin e Bodrumit.",
+                Finding = "Shënimi i fundit, 22:40: «Gjithçka e qetë. Dera e Bodrumit e kyçur.» Pas kësaj gardiani nuk shkroi më asgjë. Nuk tregon kush zbriti.",
+                IsClue = false
+            });
+            c.Objects.Add(new ForensicObject
+            {
+                Id = 7, Room = ho, Name = "Regjistri i derës", Look = "note", U = 2.4f, V = 11.1f, Y = 0.62f, Yaw = -10f,
+                Description = "Libri ku shënohet kush i hap derën e vilës, mbi stolin e Hollit.",
+                Finding = "Rreshti i fundit, me dorën e Elmazit: «23:00 — hapa derën për korrierin.» Korrieri e konfirmoi me firmë. Elmazi ishte në Holl në 23:00.",
+                IsClue = true,
+                Facts = new[] { Constraint.In(E, 3, ho) },
+                Formal = "Elmazi(23:00) = Holli"
+            });
+
+            // ---- Gjurmë gishtash (shihen vetëm me Vizionin Forensik) ----
+            c.Prints.Add(new Fingerprint { Id = 1, Room = ku, Surface = "doreza e dollapit", Suspect = A, U = 2.2f, V = 10.8f, Y = 0.9f, Yaw = 180f });
+            c.Prints.Add(new Fingerprint { Id = 2, Room = bi, Surface = "gota", Prop = "glass", Suspect = -1, U = 7.0f, V = 6.5f, Y = 0.71f });
+            c.Prints.Add(new Fingerprint { Id = 3, Room = sh, Surface = "parmaku i shkallëve", Prop = "post", Suspect = B, U = 2.1f, V = 1.0f, Y = 0.95f, Yaw = 90f });
+            c.Prints.Add(new Fingerprint { Id = 4, Room = bo, Surface = "shishja e verës", Prop = "bottle", Suspect = -1, U = 3.7f, V = 2.8f, Y = 0.06f });
+            c.Prints.Add(new Fingerprint { Id = 5, Room = zy, Surface = "korniza e dritares", Suspect = G, U = 4.32f, V = 11.8f, Y = 1.05f, Yaw = 180f });
+            c.Prints.Add(new Fingerprint { Id = 6, Room = dn, Surface = "pjata", Prop = "plate", Suspect = F, U = 8.6f, V = 5.6f, Y = 0.73f, Flat = true });
+            c.Prints.Add(new Fingerprint { Id = 7, Room = ho, Surface = "çelësi i dritës", Prop = "switch", Suspect = D, U = 0.12f, V = 3.3f, Y = 1.3f, Yaw = 90f });
+            c.Prints.Add(new Fingerprint { Id = 8, Room = sa, Surface = "tavolina e kafesë", Suspect = E, U = 3.9f, V = 5.8f, Y = 0.67f, Flat = true });
         }
     }
 }

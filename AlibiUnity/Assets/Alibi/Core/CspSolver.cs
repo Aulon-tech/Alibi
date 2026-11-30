@@ -97,7 +97,8 @@ namespace Alibi.Core
         {
             foreach (var st in stmts)
             {
-                if (st.Suspect == skipSuspect || st.Id == skipId) continue;
+                // Faktet (provat fizike) nuk hiqen kurrë: as si deklarata e fajtorit, as si gabim.
+                if ((st.Suspect == skipSuspect && !st.IsFact) || st.Id == skipId) continue;
                 foreach (var k in st.Constraints)
                 {
                     if (k.Kind == ConsKind.ItemSeen)
@@ -321,7 +322,7 @@ namespace Alibi.Core
             {
                 foreach (var st in stmts)
                 {
-                    if (st.Suspect == k) continue;
+                    if (st.Suspect == k || st.IsFact) continue;
                     var d2 = HypDomains(stmts, k, tau, st.Id);
                     if (d2 == null) continue;
                     any = true;
