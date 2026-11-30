@@ -69,7 +69,8 @@ namespace Alibi.Unity
             overlay = UI.Rect(root, "Overlay");
             UI.Stretch(overlay, 0, 0, 0, 0);
             // Hapja e parë e lojës: introja luhet vetë. Kalimet mes kartave luhen ende nga «Vazhdo».
-            if (!AlibiFlow.StorySeen(StoryData.IntroId))
+            // Kush e ka fituar tashmë Kartën 1 nuk dërgohet përsëri te ajo; introja mbetet te «Shiko intron e historisë».
+            if (!AlibiFlow.StorySeen(StoryData.IntroId) && !AlibiFlow.CardWon(1))
             {
                 AlibiFlow.PlayStory(StoryData.Intro());
                 return;
