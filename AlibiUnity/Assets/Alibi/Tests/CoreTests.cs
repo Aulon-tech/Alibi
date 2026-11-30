@@ -321,6 +321,33 @@ namespace Alibi.Tests
             }
         }
 
+        [Test]
+        public void Karta3_DheKarta4_KaneUdhëzuesin()
+        {
+            var c3 = LevelCards.Card3();
+            Assert.GreaterOrEqual(c3.Tutorial.Count, 8);
+            Assert.AreEqual(QType.Q4, c3.Tutorial[2].Fill.Type);
+            Assert.AreEqual(c3.SuspectIndex("A"), c3.Tutorial[2].Fill.Suspect);
+            Assert.AreEqual(1, c3.Tutorial[2].Fill.Time);
+            Assert.IsTrue(c3.Tutorial[c3.Tutorial.Count - 1].Accuse);
+            Assert.AreEqual(7, c3.RoomCount);
+            Assert.GreaterOrEqual(c3.RoomIndex("KO"), 0);
+            Assert.AreEqual(-1, c3.RoomIndex("ZY"));
+
+            var c4 = LevelCards.Card4();
+            Assert.GreaterOrEqual(c4.Tutorial.Count, 8);
+            Assert.AreEqual(c4.RoomIndex("BI"), c4.Tutorial[1].SearchRoom);
+            Assert.AreEqual(QType.Q1, c4.Tutorial[2].Fill.Type);
+            Assert.AreEqual(c4.SuspectIndex("E"), c4.Tutorial[2].Fill.Suspect);
+            Assert.AreEqual(QType.Q6, c4.Tutorial[5].Fill.Type);
+            Assert.IsTrue(c4.Tutorial[c4.Tutorial.Count - 1].Accuse);
+            Assert.AreEqual(9, c4.RoomCount);
+            Assert.GreaterOrEqual(c4.RoomIndex("ZY"), 0);
+            Assert.GreaterOrEqual(c4.RoomIndex("BO"), 0);
+            Assert.IsTrue(c4.SecretEdgeExists);
+            Assert.IsTrue(c4.HasItem);
+        }
+
         static void Route4(GameSession g)
         {
             var c = g.Case;
@@ -438,6 +465,38 @@ namespace Alibi.Tests
             Assert.IsTrue(g.Case.SecretEdgeActive);
             Assert.IsTrue(g.Case.CanMove(bi, zy));
             Assert.AreEqual(g.Case.Budget - 2, g.Remaining);
+        }
+
+        [Test]
+        public void Historia_CdoKarteKaSekuencenEPlote()
+        {
+            for (int card = 1; card <= StoryData.LastStoryCard; card++)
+            {
+                var beat = StoryData.BeatBefore(card);
+                Assert.IsNotNull(beat, "mungon sekuenca para kartës " + card);
+                Assert.AreEqual(card, beat.NextCard);
+                Assert.IsTrue(beat.Scenes.Count >= 2, beat.Id + ": duhet të paktën një skenë + dosja");
+                var last = beat.Scenes[beat.Scenes.Count - 1];
+                Assert.AreEqual(StorySceneKind.CaseCard, last.Kind, beat.Id + ": duhet të mbarojë me dosjen e rastit");
+                Assert.AreEqual(card, last.Card);
+                Assert.IsFalse(string.IsNullOrEmpty(last.CardStory));
+                foreach (var s in beat.Scenes)
+                    foreach (var l in s.Lines) Assert.IsFalse(string.IsNullOrEmpty(l.Text));
+                Assert.AreEqual(beat.Id, StoryData.Beat(beat.Id).Id, "Beat(id) duhet të gjejë të njëjtën sekuencë");
+            }
+            Assert.IsNull(StoryData.AfterCard(StoryData.LastStoryCard));
+        }
+
+        [Test]
+        public void Historia_IntroNdjekPlanin()
+        {
+            var intro = StoryData.Intro();
+            Assert.AreEqual(StorySceneKind.CarNight, intro.Scenes[0].Kind);
+            Assert.AreEqual(StorySceneKind.Office, intro.Scenes[1].Kind);
+            Assert.AreEqual(StorySceneKind.VillaArrival, intro.Scenes[2].Kind);
+            Assert.IsTrue(intro.Scenes[0].Lines.Exists(l => l.IsPhone && l.Text.Contains("Vila Dushku")));
+            Assert.AreEqual("Do ta zgjidh. Çdo rast, një nga një.", intro.Scenes[1].Lines[2].Text);
+            for (int card = 1; card <= 4; card++) Assert.IsTrue(LevelCards.Card(card).CardNumber == card);
         }
     }
 }

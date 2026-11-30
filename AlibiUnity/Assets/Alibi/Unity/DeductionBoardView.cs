@@ -247,6 +247,7 @@ namespace Alibi.Unity
             else foreach (var step in steps) step();
             villa.SetCrimeActive(c.CrimeTimeKnown ? time == c.CrimeTime : truth && time == c.CrimeTime);
             if (villa.CrimeDecal != null) villa.CrimeDecal.SetActive(true);
+            if (c.HasItem) villa.SetItemPossible(session.Eval != null ? session.Eval.ItemPossible : null, time, truth);
         }
     }
 }

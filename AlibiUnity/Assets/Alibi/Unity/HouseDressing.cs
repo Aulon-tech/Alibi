@@ -362,8 +362,11 @@ namespace Alibi.Unity
                 Shelf("ShelfN1", 0.9f, 2.79f, 1.1f, 0.26f, 0.85f, 1, true);
                 Shelf("ShelfN2", 2.1f, 2.79f, 1.1f, 0.26f, 0.85f, 4, true);
                 // rafte në perëndim, me hapësirë për kalimin e fshehtë (v 1.0–2.0)
+                bool secret = rv.GetComponentInParent<VillaView>() != null &&
+                    rv.GetComponentInParent<VillaView>().Case != null &&
+                    rv.GetComponentInParent<VillaView>().Case.SecretEdgeExists;
                 Shelf("ShelfW1", 0.22f, 0.55f, 0.28f, 0.8f, 0.85f, 0, false);
-                Shelf("ShelfW2", 0.22f, 2.3f, 0.28f, 0.5f, 0.85f, 0, false);
+                Shelf("ShelfW2", secret ? 0.38f : 0.22f, 2.3f, 0.28f, 0.5f, 0.85f, 0, false);
                 // rafte në lindje, me hapësirë për derën (v 1–2)
                 Shelf("ShelfE1", 2.8f, 0.52f, 0.26f, 0.74f, 0.85f, 0, false);
                 Shelf("ShelfE2", 2.8f, 2.3f, 0.26f, 0.5f, 0.85f, 0, false);

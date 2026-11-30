@@ -41,7 +41,9 @@ namespace Alibi.Unity
         void Start()
         {
             seed = UnityEngine.Random.Range(1000, 9999);
-            showcase = LevelCards.Card2();
+            int showCard = AlibiFlow.NextCard();
+            if (showCard < 2) showCard = 2;
+            showcase = LevelCards.Card(showCard);
             villa = MapBuilder.Build(transform, showcase);
             HouseDressing.Build(villa);
             HouseDressing.SetResidentsMode(villa, ResidentsMode.Never); // vitrina e menysë ka vetë figurat e saj
@@ -52,6 +54,7 @@ namespace Alibi.Unity
             rig.OrbitSpeed = 5f;
             rig.Zoom = 0.95f;
             villa.Rig = rig;
+            if (showcase.SecretEdgeExists) villa.SetSecretPassageVisible(true);
             AlibiFlow.DisableForeignCamerasAndLights(transform);
             canvas = AlibiFlow.CreateCanvas(transform, "MenuCanvas", 10);
             var root = (RectTransform)canvas.transform;
@@ -79,6 +82,7 @@ namespace Alibi.Unity
                 }
             }
             villa.SetCrimeActive(showcaseTime == showcase.CrimeTime);
+            if (showcase.HasItem) villa.SetItemPossible(null, showcaseTime, true);
             nextTick = Time.time + 2.6f;
         }
 
@@ -148,7 +152,12 @@ namespace Alibi.Unity
             }
             int next = AlibiFlow.NextCard();
             var nextCase = LevelCards.Card(next);
-            MenuButton(left, "Vazhdo", nextCase.Title + " · " + nextCase.Kicker.ToLowerInvariant(), true, () => AlibiFlow.StartCase(LevelCards.Card(next)), y);
+            var beat = StoryData.BeatBefore(next);
+            bool storyPending = beat != null && !AlibiFlow.StorySeen(beat.Id);
+            string continueSub = storyPending
+                ? (next == 1 ? "Historia fillon: " + StoryData.Family + " ka nevojë për ty" : "Historia vazhdon · " + nextCase.Title)
+                : nextCase.Title + " · " + nextCase.Kicker.ToLowerInvariant();
+            MenuButton(left, "Vazhdo", continueSub, true, AlibiFlow.ContinueStory, y);
             y += 84;
             MenuButton(left, "Kartat e niveleve", "Progresioni: Faza 1 deri në Fazën 4, me zgjidhje të verifikuara", false, ShowCards, y);
             y += 84;
@@ -178,7 +187,7 @@ namespace Alibi.Unity
             caption.pivot = new Vector2(1, 0);
             caption.anchoredPosition = new Vector2(-60, 40);
             caption.sizeDelta = new Vector2(900, 24);
-            var ct = UI.Label(caption, "VILA · " + showcase.N + " TË DYSHUAR, " + showcase.RoomCount + " DHOMA, NJË GËNJESHTAR", Theme.Mono, 14, Theme.Muted, TextAnchor.MiddleRight);
+            var ct = UI.Label(caption, "VILA · KARTA " + showcase.CardNumber + " · " + showcase.N + " TË DYSHUAR, " + showcase.RoomCount + " DHOMA", Theme.Mono, 14, Theme.Muted, TextAnchor.MiddleRight);
             UI.Stretch(ct.rectTransform, 0, 0, 0, 0);
         }
 
@@ -248,6 +257,8 @@ namespace Alibi.Unity
                 ShowCards();
             }, 15, 10);
             UI.Place(reset.Rect, 312, y, 200, 44);
+            var intro = UI.Button(body, "Shiko intron e historisë", BtnStyle.Ghost, () => AlibiFlow.PlayStory(StoryData.Intro()), 15, 10);
+            UI.Place(intro.Rect, 524, y, 260, 44);
         }
 
         void ShowNewCase()

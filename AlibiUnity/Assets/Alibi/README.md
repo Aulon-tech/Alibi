@@ -29,6 +29,14 @@ Ne loje: vila 3D me figurat (e plote = e konfirmuar, e tejdukshme = e mundshme, 
 - `Tests/` – EditMode: kartat 1–4 sipas zgjidhjes se dokumentuar (përfshi R06 / TC-10), TC-01 deri TC-10, yjet, unikesia e gjeneratorit dhe zbulimi i rastit me defekt.
 - `Resources/AlibiFonts/` – Inter, Cormorant Garamond dhe JetBrains Mono (licenca OFL).
 
+## Historia (Pjesa 1 — Story Arc & Cinematic Intro)
+
+- `Core/StoryData.cs` – të gjitha tekstet: intro (makina → zyra → vila), kalimet pas kartave 1–4 dhe dosja e çdo rasti. Ndrysho tekstin vetëm këtu.
+- `Unity/CinematicController.cs` – luan sekuencën në motor (gjeometri procedurale, kamerë perspektive, shi, zë procedural, shirita kinematikë, butoni «Kalo ›»). Në fund hap kartën `NextCard`.
+- `Unity/DialogueSystem.cs` – kutia e dialogut (emri, teksti me efekt shkrimi, «Vazhdo ›»; kalon edhe vetë).
+- «Vazhdo» në menu luan sekuencën e pa-parë para kartës së radhës; pas fitores, «Vazhdo historinë ›» luan kalimin. «Kartat e niveleve → Shiko intron e historisë» e rishfaq intron; «Rifillo progresin» fshin edhe historinë.
+- Karta 5 (Pjesa 2): kur `LevelCards.Card(5)` të ekzistojë, vendos `AlibiFlow.LastCard = 5` — kalimi pas Kartës 4 e hap atë vetë.
+
 ## Testet
 
 Window > General > Test Runner > EditMode > Run All. Me CLI: `unity test` brenda folderit te projektit.

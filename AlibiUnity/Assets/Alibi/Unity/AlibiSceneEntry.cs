@@ -29,7 +29,8 @@ namespace Alibi.Unity
             current = new GameObject(game ? "AlibiGame" : "AlibiMenu");
             current.transform.SetParent(transform, false);
             AlibiFlow.EnsureEventSystem();
-            if (game) current.AddComponent<GameManager>();
+            if (game && AlibiFlow.PendingStory != null) current.AddComponent<CinematicController>();
+            else if (game) current.AddComponent<GameManager>();
             else current.AddComponent<MainMenuController>();
         }
 

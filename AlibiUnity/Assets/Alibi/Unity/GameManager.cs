@@ -19,6 +19,7 @@ namespace Alibi.Unity
         CaseDefinition caseDef;
         CameraRig rig;
         VillaView villa;
+        Bounds villaBounds;
         ScreenLabels labels;
         PropagationAnimator animator;
         Canvas canvas;
@@ -50,6 +51,7 @@ namespace Alibi.Unity
             villa = MapBuilder.Build(transform, caseDef);
             HouseDressing.Build(villa);
             HouseDressing.SetResidentsMode(villa, ResidentsMode.Auto); // banori fshihet kur tabela e shfaq vetë atë të dyshuar
+            villaBounds = villa.Bounds;
             SceneSetup.Lights(transform, villa.Bounds);
             rig = CameraRig.Create(transform, Theme.Night);
             rig.Target = villa.Bounds;
@@ -156,14 +158,73 @@ namespace Alibi.Unity
                     else if (k == 1) rig.RotateStep(1);
                     else if (k == 2) rig.ZoomBy(1.15f);
                     else if (k == 3) rig.ZoomBy(1f / 1.15f);
-                    else rig.ResetView();
+                    else { rig.Target = villaBounds; rig.ResetView(); }
                 }, i == 4 ? 14 : 20, 8);
                 b.Background.color = new Color(0.05f, 0.06f, 0.08f, 0.8f);
                 UI.Place(b.Rect, x, 0, w, 40);
                 x += w + 6;
             }
-            var hint = UI.LabelAt(host, "Kliko një dhomë ose një figurë · rrota e miut zmadhon", Theme.Sans, 12, Theme.Muted, x + 6, 0, 360, 40, TextAnchor.MiddleLeft);
+            var hint = UI.LabelAt(host, "Kliko një dhomë ose një figurë · rrota e miut zmadhon", Theme.Sans, 12, Theme.Muted, x + 6, 0, 280, 40, TextAnchor.MiddleLeft);
             hint.horizontalOverflow = HorizontalWrapMode.Overflow;
+            x += 286;
+            bool hasUpper = false, hasCellar = false;
+            for (int i = 0; i < caseDef.RoomCount; i++)
+            {
+                var l = MapBuilder.Layout(caseDef.Rooms[i].Id);
+                if (l.Y > 0.5f) hasUpper = true;
+                if (l.Y < -0.5f) hasCellar = true;
+            }
+            if (hasUpper)
+            {
+                var up = UI.Button(host, "Kati I", BtnStyle.Ghost, () => FocusFloor("upper"), 12, 8);
+                up.Background.color = new Color(0.05f, 0.06f, 0.08f, 0.8f);
+                UI.Place(up.Rect, x, 0, 70, 40);
+                x += 76;
+                var gnd = UI.Button(host, "Përdhesa", BtnStyle.Ghost, () => FocusFloor("ground"), 12, 8);
+                gnd.Background.color = new Color(0.05f, 0.06f, 0.08f, 0.8f);
+                UI.Place(gnd.Rect, x, 0, 86, 40);
+                x += 92;
+            }
+            if (hasCellar)
+            {
+                var bo = UI.Button(host, "Bodrumi", BtnStyle.Ghost, () => FocusFloor("cellar"), 12, 8);
+                bo.Background.color = new Color(0.05f, 0.06f, 0.08f, 0.8f);
+                UI.Place(bo.Rect, x, 0, 86, 40);
+            }
+            host.sizeDelta = new Vector2(Mathf.Max(420, x + 4), 40);
+        }
+
+        static string VillaHudTitle(CaseDefinition c)
+        {
+            bool upper = false, cellar = false;
+            for (int i = 0; i < c.RoomCount; i++)
+            {
+                var l = MapBuilder.Layout(c.Rooms[i].Id);
+                if (l.Y > 0.5f) upper = true;
+                if (l.Y < -0.5f) cellar = true;
+            }
+            if (cellar) return "VILA · PËRDHESA, KATI I PARË DHE BODRUMI";
+            if (upper) return "VILA · PËRDHESA DHE KATI I PARË";
+            return "VILA · PËRDHESA";
+        }
+
+        void FocusFloor(string floor)
+        {
+            var b = new Bounds();
+            bool first = true;
+            foreach (var kv in villa.Rooms)
+            {
+                var l = kv.Value.Layout;
+                bool match = floor == "upper" ? l.Y > 0.5f : floor == "cellar" ? l.Y < -0.5f : Mathf.Abs(l.Y) < 0.2f;
+                if (!match) continue;
+                float h = Mathf.Max(1.2f, Mathf.Abs(l.Y) + 0.8f);
+                var rb = new Bounds(new Vector3(l.Center.x, l.Y + 0.4f, l.Center.z), new Vector3(l.X1 - l.X0, h, l.Z1 - l.Z0));
+                if (first) { b = rb; first = false; }
+                else b.Encapsulate(rb);
+            }
+            if (first) return;
+            rig.Target = b;
+            rig.ResetView();
         }
 
         void StartSession(bool announce)
@@ -258,7 +319,7 @@ namespace Alibi.Unity
         {
             UI.Clear(hudHost);
             var chip = UI.Card(hudHost, "HudTitle", new Color(0.05f, 0.06f, 0.08f, 0.85f), Theme.Line, 10);
-            string title = Truth ? "E VËRTETA E ZBULUAR" : (caseDef.Level >= 2 ? "VILA · PËRDHESA DHE KATI I PARË" : "VILA · PËRDHESA");
+            string title = Truth ? "E VËRTETA E ZBULUAR" : VillaHudTitle(caseDef);
             string sub = Truth ? "Pozicionet reale në " + caseDef.Hours[currentTime] : "Çfarë dihet për " + caseDef.Hours[currentTime];
             float w = Mathf.Max(UI.TextWidth(title, Theme.Mono, 13), UI.TextWidth(sub, Theme.Sans, 14)) + 30;
             UI.Place(chip.rectTransform, 14, 14, w, 58);
@@ -367,6 +428,8 @@ namespace Alibi.Unity
             }
             LastOutcome = outcome;
             if (caseDef.SecretEdgeActive && villa != null) villa.SetSecretPassageVisible(true);
+            var searchStep = CurrentTutorialStep;
+            if (searchStep != null && searchStep.SearchRoom >= 0 && selectedRoom == searchStep.SearchRoom) TutorialIndex++;
             board.Refresh(currentTime, Truth);
             RefreshAll();
             Panels.Toast(canvas.transform, outcome.Message, caseDef.SecretEdgeActive ? Theme.Gold : Theme.Text, 4f);
@@ -682,10 +745,20 @@ namespace Alibi.Unity
 
         public void AfterResult()
         {
-            if (Session.Phase == Phase.Won && caseDef.CardNumber > 0 && caseDef.CardNumber < 4)
+            if (Session.Phase == Phase.Won && caseDef.CardNumber > 0)
             {
-                AlibiFlow.StartCase(LevelCards.Card(caseDef.CardNumber + 1));
-                return;
+                // Pjesa 1: pas fitores luhet kalimi i historisë (telefoni, zyra, vila), jo menyja.
+                var beat = StoryData.AfterCard(caseDef.CardNumber);
+                if (beat != null)
+                {
+                    AlibiFlow.PlayStory(beat);
+                    return;
+                }
+                if (caseDef.CardNumber < AlibiFlow.LastCard)
+                {
+                    AlibiFlow.StartCase(LevelCards.Card(caseDef.CardNumber + 1));
+                    return;
+                }
             }
             string note = Session.Phase == Phase.Won ? caseDef.Title + " u zgjidh me " + Session.Stars + (Session.Stars == 1 ? " yll." : " yje.") : null;
             AlibiFlow.ToMenu(note);
