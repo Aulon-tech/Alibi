@@ -617,6 +617,14 @@ namespace Alibi.Unity
             PlayerPrefs.SetInt("alibi_card", card);
             PlayerPrefs.DeleteKey("alibi_newcase");
 
+            // Nese ka nje sekuence historie para kesaj kartes qe nuk eshte pare, luaje ate e para
+            var storyBeat = StoryData.BeatBefore(card);
+            if (storyBeat != null && !AlibiFlow.StorySeen(storyBeat.Id))
+            {
+                AlibiFlow.PlayStory(storyBeat);
+                return;
+            }
+
             // Trego tutorialin per cdo karte >= 2 (cdo here, deri ne versionin final)
             // TODO: ri-aktivizo check-in "nuk eshte pare ende" kur versioni final
             if (card >= 2)

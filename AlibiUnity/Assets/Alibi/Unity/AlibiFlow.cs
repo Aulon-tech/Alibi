@@ -43,6 +43,37 @@ namespace Alibi.Unity
             Load(GameScene, true);
         }
 
+        // Karta e fundit qe ekziston ne loje
+        public static int LastCard = 5;
+        public static StoryBeat PendingStory;
+
+        // Luan nje sekuence kinematike dhe ne fund hap karten beat.NextCard
+        public static void PlayStory(StoryBeat beat)
+        {
+            PendingStory = beat;
+            Load(GameScene, true);
+        }
+
+        // Butoni Vazhdo: nese sekuenca para kartes se radhes nuk eshte pare, luhet ajo
+        public static void ContinueStory()
+        {
+            int next = NextCard();
+            var beat = StoryData.BeatBefore(next);
+            if (beat != null && !StorySeen(beat.Id)) PlayStory(beat);
+            else StartCase(LevelCards.Card(next));
+        }
+
+        public static bool StorySeen(string id)
+        {
+            return PlayerPrefs.GetInt("alibi_story_" + id, 0) == 1;
+        }
+
+        public static void MarkStorySeen(string id)
+        {
+            PlayerPrefs.SetInt("alibi_story_" + id, 1);
+            PlayerPrefs.Save();
+        }
+
         public static void ToMenu(string note)
         {
             MenuNote = note;
@@ -95,17 +126,19 @@ namespace Alibi.Unity
 
         public static int NextCard()
         {
-            for (int k = 1; k <= 3; k++) if (!CardWon(k) && CardUnlocked(k)) return k;
-            return 3;
+            for (int k = 1; k <= LastCard; k++) if (!CardWon(k) && CardUnlocked(k)) return k;
+            return LastCard;
         }
 
         public static void ResetProgress()
         {
-            for (int k = 1; k <= 3; k++)
+            for (int k = 1; k <= LastCard; k++)
             {
                 PlayerPrefs.DeleteKey("alibi_card_" + k + "_won");
                 PlayerPrefs.DeleteKey("alibi_card_" + k + "_stars");
             }
+            PlayerPrefs.DeleteKey("alibi_story_" + StoryData.IntroId);
+            for (int k = 1; k <= StoryData.LastStoryCard; k++) PlayerPrefs.DeleteKey("alibi_story_after" + k);
             PlayerPrefs.DeleteKey("alibi_unlock_all");
             PlayerPrefs.Save();
         }

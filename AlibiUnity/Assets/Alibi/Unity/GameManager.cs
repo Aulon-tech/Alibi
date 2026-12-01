@@ -1349,10 +1349,20 @@ namespace Alibi.Unity
 
         public void AfterResult()
         {
-            if (Session.Phase == Phase.Won && caseDef.CardNumber > 0 && caseDef.CardNumber < 4)
+            if (Session.Phase == Phase.Won && caseDef.CardNumber > 0)
             {
-                AlibiFlow.StartCase(LevelCards.Card(caseDef.CardNumber + 1));
-                return;
+                // Pas fitores luhet kalimi i historise, jo menyja
+                var beat = StoryData.AfterCard(caseDef.CardNumber);
+                if (beat != null)
+                {
+                    AlibiFlow.PlayStory(beat);
+                    return;
+                }
+                if (caseDef.CardNumber < AlibiFlow.LastCard)
+                {
+                    AlibiFlow.StartCase(LevelCards.Card(caseDef.CardNumber + 1));
+                    return;
+                }
             }
             string note = Session.Phase == Phase.Won ? caseDef.Title + " u zgjidh me " + Session.Stars + (Session.Stars == 1 ? " yll." : " yje.") : null;
             AlibiFlow.ToMenu(note);
