@@ -20,6 +20,7 @@ namespace Alibi.Unity
             c = caseDef;
             var bg = UI.Card(parent, "TimelineCard", Theme.Panel, Theme.Line, 12);
             UI.Stretch(bg.rectTransform, 0, 0, 0, 0);
+            FTUEController.Register("timeline", parent);
             UI.LabelAt(bg.transform, "KOHA", Theme.Mono, 14, Theme.Muted, 18, 0, 60, 56, TextAnchor.MiddleLeft);
             float x = 78;
             ticks.Clear();

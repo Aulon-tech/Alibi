@@ -129,6 +129,7 @@ namespace Alibi.Unity
                 float qx = pad + (qi % qCols) * (qcw + qGap);
                 float qy = iy + (qi / qCols) * 76;
                 UI.Place(b.Rect, qx, qy, qcw, 70);
+                FTUEController.Register("ask_q" + (int)type, b.Rect);
                 b.SetInteractable(!locked && !tooCostly);
                 Mark(b, on);
                 Hint(b, hint != null && hint.HasType && hint.Type == type && !on);
@@ -167,19 +168,19 @@ namespace Alibi.Unity
                     {
                         var items = new List<KeyValuePair<string, int>>();
                         for (int i = 0; i < c.N; i++) if (i != q.Suspect) items.Add(new KeyValuePair<string, int>(c.Suspects[i].Name, i));
-                        iy = ChipRow(root, "Personi Y", items, q.Other, hint != null ? hint.Other : -1, v => gm.SelectOther(v), pad, iy, iw, locked);
+                        iy = ChipRow(root, "Personi Y", items, q.Other, hint != null ? hint.Other : -1, v => gm.SelectOther(v), pad, iy, iw, locked, v => "ask_other_" + c.Suspects[v].Id);
                     }
                     if (QuestionEngine.NeedsTime(q.Type))
                     {
                         var items = new List<KeyValuePair<string, int>>();
                         for (int t = 0; t < c.T; t++) items.Add(new KeyValuePair<string, int>(c.Hours[t], t));
-                        iy = ChipRow(root, "Ora X", items, q.Time, hint != null ? hint.Time : -1, v => gm.SelectTime(v), pad, iy, iw, locked);
+                        iy = ChipRow(root, "Ora X", items, q.Time, hint != null ? hint.Time : -1, v => gm.SelectTime(v), pad, iy, iw, locked, v => "ask_time_" + v);
                     }
                     if (QuestionEngine.NeedsRoom(q.Type))
                     {
                         var items = new List<KeyValuePair<string, int>>();
                         for (int r = 0; r < c.RoomCount; r++) items.Add(new KeyValuePair<string, int>(c.Rooms[r].Name, r));
-                        iy = ChipRow(root, "Dhoma R", items, q.Room, hint != null ? hint.Room : -1, v => gm.SelectRoomParam(v), pad, iy, iw, locked);
+                        iy = ChipRow(root, "Dhoma R", items, q.Room, hint != null ? hint.Room : -1, v => gm.SelectRoomParam(v), pad, iy, iw, locked, v => "ask_room_" + c.Rooms[v].Id);
                     }
                 }
             }
@@ -211,6 +212,7 @@ namespace Alibi.Unity
             float boxH = Mathf.Max(msgY + msgH + bpad, msgY + 52);
             var ask = UI.Button(box.transform, ready ? "Pyet · −" + QuestionEngine.Cost(q.Type) : "Pyet", ready ? BtnStyle.Parchment : BtnStyle.ParchmentGhost, gm.Ask, 17, 10);
             UI.PlaceRight(ask.Rect, 14, boxH - 54, 150, 42);
+            FTUEController.Register("ask_button", ask.Rect);
             ask.SetInteractable(ready);
             UI.Place(box.rectTransform, pad, iy, iw, boxH);
             iy += boxH + 18;
@@ -231,7 +233,7 @@ namespace Alibi.Unity
             return 32;
         }
 
-        float ChipRow(Transform root, string label, List<KeyValuePair<string, int>> items, int selected, int hinted, System.Action<int> pick, float pad, float iy, float iw, bool locked)
+        float ChipRow(Transform root, string label, List<KeyValuePair<string, int>> items, int selected, int hinted, System.Action<int> pick, float pad, float iy, float iw, bool locked, System.Func<int, string> tutorialKey = null)
         {
             UI.LabelAt(root, label, Theme.Sans, 13, Theme.ParchMuted, pad, iy + 10, 90, 20);
             float x = pad + 94, rowY = iy, maxX = pad + iw;
@@ -246,6 +248,7 @@ namespace Alibi.Unity
                 }
                 var b = UI.Button(root, kv.Key, BtnStyle.ParchmentGhost, () => pick(v), 14, 8);
                 UI.Place(b.Rect, x, rowY, bw, 38);
+                if (tutorialKey != null) FTUEController.Register(tutorialKey(v), b.Rect);
                 b.SetInteractable(!locked);
                 Mark(b, selected == v);
                 Hint(b, hinted == v && selected != v);

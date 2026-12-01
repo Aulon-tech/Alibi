@@ -191,6 +191,7 @@ namespace Alibi.Unity
             var st = o.Statement;
             var sus = C.Suspects[st.Suspect];
             var card = Panels.ParchmentCard(content, "LastAnswer");
+            FTUEController.Register("last_answer", card.rectTransform);
             var root = card.transform;
             float pad = 18, iw = w - pad * 2, iy = 14;
 
@@ -245,7 +246,9 @@ namespace Alibi.Unity
                 foreach (var k in o.NewlyCleared) names.Add(C.Suspects[k].Def);
                 string verb = names.Count > 1 ? "dolën jashtë dyshimit: nuk mund të ishin" : "doli jashtë dyshimit: nuk mund të ishte";
                 string when = C.CrimeTimeKnown ? " në " + C.Hours[C.CrimeTime] : " në asnjë orë të mundshme";
+                float clearedY = iy;
                 iy += Panels.Paragraph(root, QuestionEngine.JoinNames(names) + " " + verb + " në " + C.Rooms[C.CrimeRoom].Loc + when + ".", Theme.Sans, 15, Theme.Hex("#1F4E79"), pad, iy, iw) + 6;
+                FTUEController.Register("last_answer_cleared", Area(root, "ClearedArea", pad, clearedY, iw, iy - clearedY - 6));
             }
             if (o.NewlyClearedTimes.Count > 0 && !C.CrimeTimeKnown)
             {
@@ -294,6 +297,7 @@ namespace Alibi.Unity
                 var sus = C.Suspects[st.Suspect];
                 bool flagged = S.Flagged.Contains(st.Id);
                 var card = UI.Panel(droot, "Statement", flagged ? Theme.WithAlpha(Theme.Hex("#8E2C24"), 0.10f) : new Color(1f, 1f, 1f, 0.38f), 10, false);
+                FTUEController.Register("evidence_statement_" + st.Id, card.rectTransform);
                 UI.Border(card.transform, flagged ? Theme.WithAlpha(Theme.Hex("#8E2C24"), 0.55f) : Theme.WithAlpha(Theme.ParchInk, 0.22f), 10);
                 var root = card.transform;
                 float pad = 14, iw = dw - pad * 2, cy = 10;
@@ -331,6 +335,14 @@ namespace Alibi.Unity
             return iy;
         }
 
+        // Drejtkendesh i padukshem qe mbulon nje pjese te panelit (objektiv per tutorialin).
+        static RectTransform Area(Transform root, string name, float x, float y, float w, float h)
+        {
+            var rt = UI.Rect(root, name);
+            UI.Place(rt, x, y, w, Mathf.Max(1, h));
+            return rt;
+        }
+
         string StatementLine(Statement st)
         {
             return "#" + st.Id + " " + C.Suspects[st.Suspect].Def + ": «" + st.Text + "»";
@@ -353,9 +365,11 @@ namespace Alibi.Unity
             UI.LabelAt(root, accLine, Theme.Serif, 32, Theme.ParchInk, pad, iy, iw, 40);
             iy += 46;
             Panels.Stars(root, S.Stars, pad, iy, Theme.Hex("#A37B22"), new Color(0.16f, 0.13f, 0.09f, 0.18f));
+            FTUEController.Register("result_stars", Area(root, "StarsArea", pad, iy, iw, 32));
             UI.LabelAt(root, won ? S.Stars + (S.Stars == 1 ? " yll" : " yje") : "Pa yje", Theme.SansBold, 17, Theme.ParchInk, pad + 118, iy + 6, 120, 24);
             UI.LabelAt(root, "Pyetje të përdorura: <b>" + S.Spent + "</b>   ·   Par: <b>" + C.Par + "</b>", Theme.Sans, 15, Theme.ParchInk, pad, iy + 7, iw, 22, TextAnchor.UpperRight);
             iy += 44;
+            float chainY = iy;
             if (won)
             {
                 UI.LabelAt(root, "ZINXHIRI I KUFIZIMEVE", Theme.Mono, 12, Theme.ParchMuted, pad, iy, iw, 16);
@@ -430,6 +444,8 @@ namespace Alibi.Unity
                 UI.Place(box.rectTransform, pad, iy, iw, bh);
                 iy += bh + 10;
             }
+            if (won) FTUEController.Register("result_chain", Area(root, "ChainArea", pad, chainY, iw, iy - chainY));
+            float truthY = iy;
             UI.LabelAt(root, "E VËRTETA", Theme.Mono, 12, Theme.ParchMuted, pad, iy, iw, 16);
             iy += 18;
             var truth = new StringBuilder();
@@ -439,12 +455,14 @@ namespace Alibi.Unity
             else truth.Append("Po ta pyesje, do të thoshte: «").Append(QuestionEngine.Answer(C, Question.Make(C.Culprit, QType.Q1, C.CrimeTime)).Text).Append("»");
             foreach (var st in S.Statements) if (st.IsMistake) truth.Append("\nGabimi i dëshmitarit të ndershëm (R05): ").Append(StatementLine(st));
             iy += Panels.Paragraph(root, truth.ToString(), Theme.Sans, 15, Theme.ParchInk, pad, iy, iw) + 6;
+            FTUEController.Register("result_truth", Area(root, "TruthArea", pad, truthY, iw, iy - truthY));
             iy += Panels.Paragraph(root, "Pozicionet e vërteta janë tani në vilë. Lëviz kohën për t'i parë orë pas ore. 3 yje deri në par+1 · 2 yje deri në par+3 · 1 yll më shumë.", Theme.Sans, 13, Theme.ParchMuted, pad, iy, iw) + 12;
             var retry = UI.Button(root, "Provo përsëri · seed " + C.Seed, BtnStyle.Parchment, gm.Restart, 16, 10);
             UI.Place(retry.Rect, pad, iy, 250, 48);
             string nextLabel = won && C.CardNumber > 0 && C.CardNumber < 4 ? "Karta " + (C.CardNumber + 1) : "Menyja kryesore";
             var next = UI.Button(root, nextLabel, BtnStyle.ParchmentGhost, gm.AfterResult, 16, 10);
             UI.Place(next.Rect, pad + 262, iy, 220, 48);
+            FTUEController.Register("result_next", next.Rect);
             iy += 48 + 22;
             UI.Place(card.rectTransform, 0, y, w, iy);
             return iy;
@@ -461,6 +479,7 @@ namespace Alibi.Unity
             iy += 24;
             UI.LabelAt(root, C.Title, Theme.Serif, 42, Theme.ParchInk, pad, iy, iw - 180, 50);
             iy += 58;
+            float factsY = iy;
             iy += Panels.Paragraph(root, C.Premise, Theme.SerifItalic, 24, Theme.ParchInk, pad, iy, iw) + 14;
             var facts = new List<KeyValuePair<string, string>>
             {
@@ -479,10 +498,13 @@ namespace Alibi.Unity
                 UI.Place(box.rectTransform, pad + i * (fw + 10), iy, fw, 62);
                 UI.LabelAt(box.transform, facts[i].Key.ToUpperInvariant(), Theme.Mono, 10, Theme.ParchMuted, 10, 9, fw - 16, 16);
                 UI.LabelAt(box.transform, facts[i].Value, Theme.SansSemi, 15, Theme.ParchInk, 10, 28, fw - 16, 30);
+                if (facts[i].Key == "Buxheti") FTUEController.Register("brief_budget", box.rectTransform);
             }
+            FTUEController.Register("brief_facts", Area(root, "FactsArea", pad, factsY, iw, iy + 62 - factsY));
             iy += 76;
             UI.LabelAt(root, "TË DYSHUARIT", Theme.Mono, 12, Theme.ParchMuted, pad, iy, iw, 16);
             iy += 22;
+            FTUEController.Register("brief_suspects", Area(root, "SuspectsArea", pad, iy, iw, 58));
             float sw = (iw - (C.N - 1) * 10) / C.N;
             for (int i = 0; i < C.N; i++)
             {
@@ -497,6 +519,7 @@ namespace Alibi.Unity
             iy += 10;
             var enter = UI.Button(root, "Hyr në vilë", BtnStyle.Parchment, gm.EnterCase, 18, 10);
             UI.Place(enter.Rect, pad, iy, 200, 52);
+            FTUEController.Register("brief_enter", enter.Rect);
             var back = UI.Button(root, "Kthehu te menyja", BtnStyle.ParchmentGhost, gm.ExitToMenu, 16, 10);
             UI.Place(back.Rect, pad + 212, iy, 200, 52);
             iy += 52 + 34;
@@ -540,6 +563,7 @@ namespace Alibi.Unity
                 float bw = (iw - (C.N - 1) * 8) / C.N;
                 var b = UI.Button(root, null, on ? BtnStyle.ChipOn : BtnStyle.Chip, () => gm.SetAccusation(si, gm.AccRoom, gm.AccTime), 15, 10);
                 UI.Place(b.Rect, x, iy, bw, 56);
+                FTUEController.Register("acc_person_" + C.Suspects[i].Id, b.Rect);
                 UI.Avatar(b.Rect, C.Suspects[i], 32, 8, 12);
                 UI.LabelAt(b.Rect, C.Suspects[i].Name, Theme.SansSemi, 15, Theme.Text, 46, 9, bw - 50, 20);
                 UI.LabelAt(b.Rect, S.IsCleared(i) ? "jashtë dyshimit" : "kandidat", Theme.Sans, 12, S.IsCleared(i) ? Theme.Blue : Theme.Gold, 46, 30, bw - 50, 18);
@@ -560,6 +584,7 @@ namespace Alibi.Unity
                 }
                 var b = UI.Button(root, C.Rooms[r].Name, gm.AccRoom == r ? BtnStyle.ChipOn : BtnStyle.Chip, () => gm.SetAccusation(gm.AccPerson, ri, gm.AccTime), 14, 9);
                 UI.Place(b.Rect, x, iy, bw, 40);
+                FTUEController.Register("acc_room_" + C.Rooms[r].Id, b.Rect);
                 x += bw + 8;
             }
             iy += 52;
@@ -571,6 +596,7 @@ namespace Alibi.Unity
                 int ti = t;
                 var b = UI.Button(root, C.Hours[t], gm.AccTime == t ? BtnStyle.ChipOn : BtnStyle.Chip, () => gm.SetAccusation(gm.AccPerson, gm.AccRoom, ti), 14, 9);
                 UI.Place(b.Rect, x, iy, 92, 40);
+                FTUEController.Register("acc_time_" + t, b.Rect);
                 x += 100;
             }
             iy += 54;
@@ -592,6 +618,7 @@ namespace Alibi.Unity
             float mh = Panels.Paragraph(root, msg, Theme.Sans, 14, missing.Count > 0 ? Theme.Hex("#E2C27A") : Theme.Muted, pad, iy + 12, iw - 380);
             var submit = UI.Button(root, "Dërgo akuzën", missing.Count > 0 ? BtnStyle.Disabled : BtnStyle.Danger, gm.SubmitAccusation, 17, 10);
             UI.PlaceRight(submit.Rect, pad, iy, 180, 48);
+            FTUEController.Register("acc_submit", submit.Rect);
             submit.SetInteractable(missing.Count == 0);
             if (!S.ForcedAccusation)
             {

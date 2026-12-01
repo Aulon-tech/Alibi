@@ -46,6 +46,7 @@ namespace Alibi.Unity
         void Show(string key)
         {
             if (shown.Contains(key)) return;
+            if (FTUEController.IsRunning) return; // nje udhezues ne te njejten kohe
             string[] tip;
             if (!Tips.TryGetValue(key, out tip)) return;
             shown.Add(key);

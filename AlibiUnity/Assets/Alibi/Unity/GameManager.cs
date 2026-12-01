@@ -42,6 +42,10 @@ namespace Alibi.Unity
         int selectedRoom = -1;
         int tab;
         bool tutorialVisible;
+        bool runTutorial;          // tutoriali interaktiv i Kartes 1 (FTUEController)
+        int overlayKind;           // 1 = permbledhja, 2 = akuza, 3 = rregullat
+        int lastRemaining = -1;    // per ndezjen e kuqe te vijave te buxhetit
+        string lastRoomId;
 
         // --- immersive state ---
         bool showDeduction;
@@ -64,7 +68,8 @@ namespace Alibi.Unity
             caseDef = AlibiFlow.PendingCase ?? LevelCards.Card(AlibiFlow.NextCard());
             AlibiFlow.PendingCase = null;
             if (caseDef.PathRooms == null) caseDef.Prepare();
-            tutorialVisible = caseDef.Tutorial.Count > 0 && AlibiFlow.TutorialEnabled;
+            runTutorial = FTUEController.ShouldRunCard1(caseDef);
+            tutorialVisible = !runTutorial && caseDef.Tutorial.Count > 0 && AlibiFlow.TutorialEnabled;
             BuildWorld();
             BuildUI();
             StartSession(false);
@@ -89,6 +94,7 @@ namespace Alibi.Unity
         {
             villa = MapBuilder.Build(transform, caseDef);
             HouseDressing.Build(villa);
+            RegisterTutorialWorld();
             HouseDressing.SetResidentsMode(villa, ResidentsMode.Always);
 
             // Fully deactivate SuspectMarker GameObjects (capsule body, sphere head, neon dashed ring)
@@ -234,7 +240,7 @@ namespace Alibi.Unity
             UI.StretchBottom(boardRt, 0, 0, 0, boardH);
             board = gameObject.AddComponent<DeductionBoardView>();
             board.Animator = animator;
-            board.OnHourClicked = t => SetTime(t);
+            board.OnHourClicked = t => { SetTime(t); FTUEController.NotifyAction("time_changed"); };
             board.OnSuspectClicked = s =>
             {
                 tab = 0;
@@ -245,7 +251,7 @@ namespace Alibi.Unity
             UI.StretchBottom(tlRt, 0, boardH + 12, 0, 56);
             timeline = gameObject.AddComponent<TimelineController>();
             timeline.Build(tlRt, caseDef);
-            timeline.OnTimeChanged = t => SetTime(t);
+            timeline.OnTimeChanged = t => { SetTime(t); FTUEController.NotifyAction("time_changed"); };
 
             board.Build(boardRt, new GameSession(caseDef), villa);
 
@@ -337,6 +343,7 @@ namespace Alibi.Unity
                     rig.SetMode(CameraMode.TopDown);
                     if (playerBody != null) playerBody.gameObject.SetActive(true);
                     SetCeilingsVisible(true);
+                    FTUEController.NotifyAction("camera_topdown");
                 }
                 FTUEController.NotifyAction("camera_switched");
                 BuildCameraControls();
@@ -446,6 +453,9 @@ namespace Alibi.Unity
                 room.sizeDelta = new Vector2(rw, rh);
                 var roomImg = room.gameObject.AddComponent<UnityEngine.UI.Image>();
                 roomImg.color = new Color(0.08f, 0.08f, 0.1f, 1f);
+                FTUEController.Register("minimap_" + l.Id, room);
+                int mapRoom = caseDef.RoomIndex(l.Id);
+                if (mapRoom >= 0) room.gameObject.AddComponent<ClickRelay>().OnClick = () => OnRoomClicked(mapRoom);
                 var roomOutline = room.gameObject.AddComponent<UnityEngine.UI.Outline>();
 
                 // Grey outlines — slightly different tint per floor
@@ -567,6 +577,12 @@ namespace Alibi.Unity
             if (rig.Mode != CameraMode.FirstPerson && rig.Mode != CameraMode.ThirdPerson && rig.Mode != CameraMode.TopDown) { SetNearSuspect(-1); return; }
 
             Vector3 playerPos = rig.FpPosition;
+            string roomNow = TutorialRoom;
+            if (roomNow != null && roomNow != lastRoomId)
+            {
+                lastRoomId = roomNow;
+                FTUEController.NotifyAction("entered_room:" + roomNow);
+            }
             float bestDist = ProximityRange;
             int best = -1;
             const float NameLabelRange = 6f; // show name labels within 6 units
@@ -623,6 +639,7 @@ namespace Alibi.Unity
             if (s < 0 && showRight) ToggleRight(false);
             nearSuspect = s;
             UpdatePrompt();
+            if (s >= 0) FTUEController.NotifyAction("near_suspect:" + caseDef.Suspects[s].Id);
         }
 
         void UpdatePrompt()
@@ -634,10 +651,12 @@ namespace Alibi.Unity
         void InteractWithSuspect(int s)
         {
             if (Session.IsOver) return;
+            if (!FTUEController.AllowSuspect(caseDef.Suspects[s].Id)) return;
             Draft.Suspect = s;
             if (Draft.Other == s) Draft.Other = -1;
             tab = 0;
             ToggleRight(true);
+            FTUEController.NotifyAction("interrogation_opened:" + caseDef.Suspects[s].Id);
         }
 
         void ToggleDeduction()
@@ -648,6 +667,7 @@ namespace Alibi.Unity
             {
                 board.Refresh(currentTime, Truth);
             }
+            FTUEController.NotifyAction(showDeduction ? "deduction_opened" : "deduction_closed");
         }
 
         void ToggleRight(bool show)
@@ -733,7 +753,7 @@ namespace Alibi.Unity
             UI.PlaceRight(howto.Rect, r, 6, 36, 40);
             FTUEController.Register("topbar_help", howto.Rect);
             r += 42;
-            if (caseDef.Tutorial.Count > 0)
+            if (caseDef.Tutorial.Count > 0 && !FTUEController.IsRunning)
             {
                 var tut = UI.Button(barHost, tutorialVisible ? "Udh: ON" : "Udh: OFF", tutorialVisible ? BtnStyle.ChipOn : BtnStyle.Ghost, ToggleTutorial, 12, 8);
                 UI.PlaceRight(tut.Rect, r, 6, 90, 40);
@@ -748,12 +768,18 @@ namespace Alibi.Unity
             FTUEController.Register("topbar_budget", count.rectTransform);
             r += 54;
             float pipW = 7, pipGap = 2;
+            var pips = UI.Rect(barHost, "Pips");
+            UI.PlaceRight(pips, r, (BarH - 18) * 0.5f, caseDef.Budget * (pipW + pipGap) - pipGap, 18);
+            FTUEController.Register("topbar_pips", pips);
             for (int i = 0; i < caseDef.Budget; i++)
             {
                 bool full = i < remaining;
                 var pip = UI.Panel(barHost, "Pip", full ? Theme.Gold : Theme.Line, 3, false);
                 UI.PlaceRight(pip.rectTransform, r + (caseDef.Budget - 1 - i) * (pipW + pipGap), (BarH - 18) * 0.5f, pipW, 18);
+                // vijat e sapo-shpenzuara ndizen kuq 0.4 s, pastaj behen gri
+                if (lastRemaining >= 0 && i >= remaining && i < lastRemaining) pip.gameObject.AddComponent<PipFlash>();
             }
+            lastRemaining = remaining;
         }
 
         // ==================== HUD ====================
@@ -864,6 +890,7 @@ namespace Alibi.Unity
             }
             UI.Stretch(card.rectTransform, 0, 0, 0, 0);
             roomCardHost.sizeDelta = new Vector2(300, iy);
+            FTUEController.Register("room_card", roomCardHost);
         }
 
         public void SearchSelectedRoom()
@@ -908,6 +935,7 @@ namespace Alibi.Unity
         void SetTab(int t)
         {
             tab = t;
+            if (t == 1) FTUEController.NotifyAction("evidence_tab");
             BuildTabs();
             RebuildRight(false);
             rightScroll.verticalNormalizedPosition = 1f;
@@ -939,6 +967,105 @@ namespace Alibi.Unity
             }
             rightContent.sizeDelta = new Vector2(0, y + 8);
             if (scrollToEnd) rightScroll.verticalNormalizedPosition = 0f;
+        }
+
+        // ==================== TUTORIALI INTERAKTIV (FTUEController) ====================
+        // Vetem lexim i gjendjes dhe disa veprime te vogla; logjika e lojes nuk ndryshon.
+        public CameraRig TutorialRig { get { return rig; } }
+        public bool TutorialDeductionOpen { get { return showDeduction; } }
+        public bool TutorialEvidenceOpen { get { return showRight && tab == 1; } }
+        public bool TutorialAccusationOpen { get { return overlayKind == 2; } }
+        public bool TutorialTopDown { get { return rig != null && rig.Mode == CameraMode.TopDown; } }
+        public string TutorialNearSuspect { get { return nearSuspect >= 0 ? caseDef.Suspects[nearSuspect].Id : null; } }
+        public string TutorialSelectedRoom { get { return selectedRoom >= 0 ? caseDef.Rooms[selectedRoom].Id : null; } }
+        public string TutorialDraftRoom { get { return Draft.Room >= 0 ? caseDef.Rooms[Draft.Room].Id : null; } }
+        public string TutorialDraftOther { get { return Draft.Other >= 0 ? caseDef.Suspects[Draft.Other].Id : null; } }
+        public string TutorialAccPerson { get { return AccPerson >= 0 ? caseDef.Suspects[AccPerson].Id : null; } }
+        public string TutorialAccRoom { get { return AccRoom >= 0 ? caseDef.Rooms[AccRoom].Id : null; } }
+
+        // Paneli i pyetjeve eshte hapur me kete person (dhe, nese duhet, ne tab-in e pyetjeve).
+        public bool TutorialPanelWith(string suspectId, bool asking)
+        {
+            if (!showRight || Draft.Suspect < 0) return false;
+            if (asking && tab != 0) return false;
+            return caseDef.Suspects[Draft.Suspect].Id == suspectId;
+        }
+
+        // Dhoma ku eshte lojtari tani.
+        public string TutorialRoom
+        {
+            get
+            {
+                if (rig == null || villa == null) return null;
+                var p = rig.FpPosition;
+                float feet = p.y - rig.EyeHeight;
+                foreach (var kv in villa.Rooms)
+                {
+                    var l = kv.Value.Layout;
+                    if (p.x >= l.X0 && p.x <= l.X1 && p.z >= l.Z0 && p.z <= l.Z1 && feet > l.Y - 1.5f && feet < l.Y + MapBuilder.WallHeight)
+                        return kv.Value.Info.Id;
+                }
+                return null;
+            }
+        }
+
+        // Pyetje e re me te njejtin person: pastrohen lloji dhe parametrat.
+        public void TutorialNewQuestion()
+        {
+            int s = Draft.Suspect;
+            Draft = new Question { Suspect = s };
+            if (showRight) RebuildRight(false);
+        }
+
+        public void TutorialClearRoom()
+        {
+            selectedRoom = -1;
+            villa.SelectRoom(-1);
+            BuildRoomCard();
+        }
+
+        public void TutorialSetHourLater(int t, float delay)
+        {
+            StartCoroutine(SetHourAfter(t, delay));
+        }
+
+        System.Collections.IEnumerator SetHourAfter(int t, float delay)
+        {
+            yield return new WaitForSecondsRealtime(delay);
+            SetTime(t);
+        }
+
+        public string TutorialAskKey(Question q)
+        {
+            q = q.Normalized(); // vetem fushat qe i duhen ketij lloji pyetjeje
+            return "asked:" + caseDef.Suspects[q.Suspect].Id + "|Q" + (int)q.Type + "|" + (q.Time >= 0 ? q.Time.ToString() : "-")
+                + "|" + (q.Room >= 0 ? caseDef.Rooms[q.Room].Id : "-") + "|" + (q.Other >= 0 ? caseDef.Suspects[q.Other].Id : "-");
+        }
+
+        // Objektivat 3D: te dyshuarit, dyert mes dhomave dhe qendrat e dhomave.
+        void RegisterTutorialWorld()
+        {
+            foreach (var res in villa.GetComponentsInChildren<ResidentFigure>(true))
+                if (res.Suspect >= 0 && res.Suspect < caseDef.N) FTUEController.RegisterWorld("suspect_" + caseDef.Suspects[res.Suspect].Id, res.transform);
+            foreach (var d in MapBuilder.Doors)
+            {
+                if (caseDef.RoomIndex(d.A) < 0 || caseDef.RoomIndex(d.B) < 0) continue;
+                float y = Mathf.Max(MapBuilder.Layout(d.A).Y, MapBuilder.Layout(d.B).Y);
+                float mid = (d.From + d.To) * 0.5f;
+                var anchor = new GameObject("TutorialDoor_" + d.A + "_" + d.B).transform;
+                anchor.SetParent(villa.transform, false);
+                anchor.localPosition = d.Vertical ? new Vector3(d.At, y, mid) : new Vector3(mid, y, d.At);
+                FTUEController.RegisterWorld("door_" + d.A + "_" + d.B, anchor);
+            }
+            foreach (var kv in villa.Rooms)
+            {
+                var l = kv.Value.Layout;
+                var anchor = new GameObject("TutorialRoom_" + l.Id).transform;
+                anchor.SetParent(villa.transform, false);
+                anchor.localPosition = new Vector3(l.Center.x, l.Y, l.Center.z);
+                anchor.gameObject.AddComponent<TutorialArea>().Size = new Vector2(l.X1 - l.X0, l.Z1 - l.Z0);
+                FTUEController.RegisterWorld("room_" + l.Id, anchor);
+            }
         }
 
         // ==================== TUTORIAL ====================
@@ -998,12 +1125,14 @@ namespace Alibi.Unity
             Draft.HasType = true;
             Draft.Type = t;
             RebuildRight(false);
+            FTUEController.NotifyAction("qtype:Q" + (int)t);
         }
 
         public void SelectOther(int y)
         {
             Draft.Other = y;
             RebuildRight(false);
+            if (y >= 0) FTUEController.NotifyAction("other:" + caseDef.Suspects[y].Id);
         }
 
         public void SelectTime(int t)
@@ -1011,12 +1140,14 @@ namespace Alibi.Unity
             Draft.Time = t;
             SetTime(t);
             RebuildRight(false);
+            FTUEController.NotifyAction("time:" + t);
         }
 
         public void SelectRoomParam(int r)
         {
             Draft.Room = r;
             RebuildRight(false);
+            if (r >= 0) FTUEController.NotifyAction("room:" + caseDef.Rooms[r].Id);
         }
 
         public string ComposeText()
@@ -1098,6 +1229,7 @@ namespace Alibi.Unity
             }
             BuildRoomCard();
             progressiveRules.OnQuestionAsked(outcome);
+            FTUEController.NotifyAction(TutorialAskKey(asked));
             if (outcome.Conflict != null) Panels.Toast(canvas.transform, "Kontraditë: disa deklarata nuk mund të jenë të gjitha të vërteta.", Theme.Red, 3f);
             if (outcome.BudgetExhausted)
             {
@@ -1121,11 +1253,13 @@ namespace Alibi.Unity
             villa.SelectRoom(selectedRoom);
             BuildRoomCard();
             if (r >= 0) FTUEController.NotifyAction("room_clicked");
+            if (r >= 0 && selectedRoom == r) FTUEController.NotifyAction("room_clicked:" + caseDef.Rooms[r].Id);
         }
 
         void ShowOverlay(int kind)
         {
             UI.Clear(overlayRoot);
+            overlayKind = kind;
             var shade = Panels.Overlay(overlayRoot, "Shade");
             if (kind == 1) panels.Brief(shade);
             else if (kind == 2) panels.Accusation(shade);
@@ -1134,11 +1268,18 @@ namespace Alibi.Unity
 
         public void CloseOverlay()
         {
+            overlayKind = 0;
             UI.Clear(overlayRoot);
         }
 
         void ShowBrief()
         {
+            if (runTutorial)
+            {
+                ShowOverlay(1);
+                FTUEController.StartCard1(this);
+                return;
+            }
             if (IntroVideo.ShouldShow() && caseDef.CardNumber <= 1)
             {
                 var iv = gameObject.AddComponent<IntroVideo>();
@@ -1164,8 +1305,7 @@ namespace Alibi.Unity
             Session.Begin();
             CloseOverlay();
             RefreshAll();
-            // FTUE: disabled — vizualisht i thyer (magenta), duhet fix ne FTUEController para ri-aktivizimit
-            // if (caseDef.CardNumber == 1) FTUEController.StartCard1(null);
+            FTUEController.NotifyAction("brief_enter");
         }
 
         public void OpenAccusation()
@@ -1174,6 +1314,7 @@ namespace Alibi.Unity
             Session.StartAccusation();
             if (AccTime < 0 && caseDef.CrimeTimeKnown) AccTime = -1;
             ShowOverlay(2);
+            FTUEController.NotifyAction("accusation_opened");
         }
 
         public void CancelAccusation()
@@ -1184,10 +1325,14 @@ namespace Alibi.Unity
 
         public void SetAccusation(int person, int room, int time)
         {
+            bool newPerson = person != AccPerson, newRoom = room != AccRoom, newTime = time != AccTime;
             AccPerson = person;
             AccRoom = room;
             AccTime = time;
             ShowOverlay(2);
+            if (newPerson && person >= 0) FTUEController.NotifyAction("acc_person:" + caseDef.Suspects[person].Id);
+            if (newRoom && room >= 0) FTUEController.NotifyAction("acc_room:" + caseDef.Rooms[room].Id);
+            if (newTime && time >= 0) FTUEController.NotifyAction("acc_time:" + time);
         }
 
         public void SubmitAccusation()
@@ -1212,6 +1357,7 @@ namespace Alibi.Unity
             rightOverlayRoot.gameObject.SetActive(true);
             RefreshAll();
             rightScroll.verticalNormalizedPosition = 1f;
+            FTUEController.NotifyAction("accused");
             Panels.Toast(canvas.transform, o.Verdict.Won ? "Rasti u zgjidh." : "LOST: akuza ra. Shiko kufizimin që e përjashtonte.", o.Verdict.Won ? Theme.Gold : Theme.Red, 3.5f);
         }
 
