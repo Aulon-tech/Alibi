@@ -248,6 +248,8 @@ namespace Alibi.Unity
                     }
                 }
             }
+            // Dosja e arte ne 3D: dhomat ku sendi mund te jete ne kete ore (Karta 4).
+            if (c.HasItem) villa.SetItemPossible(session.Eval != null ? session.Eval.ItemPossible : null, time, truth);
             var steps = new List<Action>();
             for (int s = 0; s < c.N; s++)
             {

@@ -381,6 +381,7 @@ namespace Alibi.Unity
 
             view.Bounds = bounds;
             view.BuildMarkers();
+            view.BuildItemMarkers();
             view.SecretPassage = BuildSecretPassage(root.transform, view, present);
             view.SecretHint = c.SecretEdgeExists ? BuildSecretHint(root.transform, present) : null;
             view.SetSecretPassageVisible(c.SecretEdgeActive);
@@ -1303,6 +1304,7 @@ namespace Alibi.Unity
         public Light CrimeLight;
         public GameObject SecretPassage;
         public GameObject SecretHint;
+        public GameObject[] ItemMarkers;
         public Action<int> RoomClicked;
         public Action<int> SuspectClicked;
         public Action BackgroundClicked;
@@ -1314,6 +1316,47 @@ namespace Alibi.Unity
         {
             if (SecretPassage != null) SecretPassage.SetActive(on);
             if (SecretHint != null) SecretHint.SetActive(!on);
+        }
+
+        // Dosja e arte: shfaqet ne dhomat ku sendi mund te jete ne ate ore (Karta 4).
+        public void BuildItemMarkers()
+        {
+            ItemMarkers = new GameObject[Case.RoomCount];
+            if (!Case.HasItem) return;
+            var gold = Theme.Lit(Theme.Hex("#E2C27A"), 0.7f);
+            for (int r = 0; r < Case.RoomCount; r++)
+            {
+                RoomView rv;
+                if (!Rooms.TryGetValue(r, out rv) || rv == null) continue;
+                var l = rv.Layout;
+                var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                go.name = "Dossier_" + Case.Rooms[r].Id;
+                go.transform.SetParent(rv.transform, false);
+                go.transform.localPosition = new Vector3(l.Center.x, l.Y + 0.28f, l.Center.z);
+                go.transform.localScale = new Vector3(0.28f, 0.06f, 0.2f);
+                var rend = go.GetComponent<Renderer>();
+                if (rend != null) rend.sharedMaterial = gold;
+                var col = go.GetComponent<Collider>();
+                if (col != null) UnityEngine.Object.Destroy(col);
+                go.SetActive(false);
+                ItemMarkers[r] = go;
+            }
+        }
+
+        public void SetItemPossible(bool[,] possible, int time, bool truth)
+        {
+            if (ItemMarkers == null) return;
+            for (int r = 0; r < ItemMarkers.Length; r++)
+            {
+                if (ItemMarkers[r] == null) continue;
+                bool show = false;
+                if (Case.HasItem && time >= 0)
+                {
+                    if (truth) show = Case.ItemRoomAt(time) == r;
+                    else if (possible != null) show = possible[time, r];
+                }
+                ItemMarkers[r].SetActive(show);
+            }
         }
 
         public void BuildMarkers()

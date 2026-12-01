@@ -176,6 +176,7 @@ namespace Alibi.Core
         public string Text;
         public Question Fill;
         public bool Accuse;
+        public int SearchRoom = -1;
     }
 
     public sealed class CaseDefinition

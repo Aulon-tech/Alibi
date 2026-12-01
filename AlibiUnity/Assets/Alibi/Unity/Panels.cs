@@ -152,7 +152,7 @@ namespace Alibi.Unity
             var card = Panels.ParchmentCard(content, "Coach");
             var root = card.transform;
             float pad = 18, iw = w - pad * 2, iy = 14;
-            UI.LabelAt(root, "UDHËZUESI · KARTA 1", Theme.Mono, 13, Theme.Hex("#7A5A22"), pad, iy, iw, 18);
+            UI.LabelAt(root, "UDHËZUESI · KARTA " + C.CardNumber, Theme.Mono, 13, Theme.Hex("#7A5A22"), pad, iy, iw, 18);
             UI.LabelAt(root, "Hapi " + (gm.TutorialIndex + 1) + " nga " + C.Tutorial.Count, Theme.Mono, 13, Theme.ParchMuted, pad, iy, iw, 18, TextAnchor.UpperRight);
             iy += 24;
             UI.LabelAt(root, step.Title, Theme.Serif, 26, Theme.ParchInk, pad, iy, iw, 32);
@@ -531,7 +531,11 @@ namespace Alibi.Unity
             iy += Panels.Paragraph(root, "Pozicionet e vërteta janë tani në vilë. Lëviz kohën për t'i parë orë pas ore. 3 yje deri në par+1 · 2 yje deri në par+3 · 1 yll më shumë.", Theme.Sans, 13, Theme.ParchMuted, pad, iy, iw) + 12;
             var retry = UI.Button(root, "Provo përsëri · seed " + C.Seed, BtnStyle.Parchment, gm.Restart, 16, 10);
             UI.Place(retry.Rect, pad, iy, 250, 48);
-            string nextLabel = won && C.CardNumber > 0 && C.CardNumber < 4 ? "Karta " + (C.CardNumber + 1) : "Menyja kryesore";
+            string nextLabel = won && C.CardNumber > 0 && StoryData.AfterCard(C.CardNumber) != null
+                ? "Vazhdo historinë ›"
+                : won && C.CardNumber > 0 && C.CardNumber < AlibiFlow.LastCard
+                    ? "Karta " + (C.CardNumber + 1)
+                    : "Menyja kryesore";
             var next = UI.Button(root, nextLabel, BtnStyle.ParchmentGhost, gm.AfterResult, 16, 10);
             UI.Place(next.Rect, pad + 262, iy, 220, 48);
             iy += 48 + 22;
@@ -607,9 +611,11 @@ namespace Alibi.Unity
             iy += 24;
             UI.LabelAt(root, "Kush, ku dhe kur?", Theme.Serif, 38, Theme.Parchment, pad, iy, iw, 46);
             iy += 52;
-            string intro = C.CrimeTimeKnown
-                ? "Dhoma dhe ora dihen nga dosja, por akuza i kërkon të tria si konfirmim (R09). Nëse njëra pjesë është e gabuar, akuza bie e tëra."
-                : "Sabotimi: dhoma dihet, por ora jo. Akuza duhet të provojë personin dhe orën.";
+            string intro = C.Type == CaseType.Vjedhja
+                ? "Vjedhja: dihet sendi dhe dhoma (Zyra), por ora jo. Akuza duhet të provojë kush e mori dosjen dhe kur (R09, R10)."
+                : C.CrimeTimeKnown
+                    ? "Dhoma dhe ora dihen nga dosja, por akuza i kërkon të tria si konfirmim (R09). Nëse njëra pjesë është e gabuar, akuza bie e tëra."
+                    : "Sabotimi: dhoma dihet, por ora jo. Akuza duhet të provojë personin dhe orën.";
             iy += Panels.Paragraph(root, intro, Theme.Sans, 15, Theme.Text2, pad, iy, iw) + 10;
             if (S.ForcedAccusation)
             {

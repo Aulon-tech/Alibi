@@ -617,9 +617,10 @@ namespace Alibi.Unity
             PlayerPrefs.SetInt("alibi_card", card);
             PlayerPrefs.DeleteKey("alibi_newcase");
 
-            // Nese ka nje sekuence historie para kesaj kartes qe nuk eshte pare, luaje ate e para
+            // Sekuenca e historise para kesaj kartes luhet CDO HERE (jo vetem heren e pare).
+            // Lojtari mund ta kaloje me butonin «Kalo ›» lart djathtas.
             var storyBeat = StoryData.BeatBefore(card);
-            if (storyBeat != null && !AlibiFlow.StorySeen(storyBeat.Id))
+            if (storyBeat != null)
             {
                 AlibiFlow.PlayStory(storyBeat);
                 return;
