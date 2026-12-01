@@ -323,6 +323,8 @@ namespace Alibi.Unity
                 float y = top - i * (h + gap);
                 BuildButton(left, labels[i], y, h, i);
             }
+            // Tutoriali i Kartes 1, hapi 1: lojtari i ri shtyp «Vazhdo».
+            if (!FTUEController.TutorialDone && AlibiFlow.NextCard() == 1) FTUEController.StartMenu();
         }
 
         // ── Nje buton i vetem (i madh, me kornize ari) ──
@@ -380,6 +382,7 @@ namespace Alibi.Unity
 
             int i = idx;
             btn.onClick.AddListener(() => OnClick(i));
+            if (idx == 0) FTUEController.Register("menu_continue", rt);
         }
 
         // ==============================================================
@@ -467,8 +470,6 @@ namespace Alibi.Unity
                 float cx = startX + i * (cardW + gap);
                 BuildLevelCard(bgR, cx, 0.44f, cardW, cardH, names[i], i + 1);
             }
-            // FTUE: disabled — vizualisht i thyer (magenta), duhet fix ne FTUEController para ri-aktivizimit
-            // FTUEController.StartMenu(null);
 
             // Buton mbyll (X)
             var xGo = new GameObject("close_btn");
@@ -651,10 +652,10 @@ namespace Alibi.Unity
         {
             switch (idx)
             {
-                case 0: StartCard(AlibiFlow.NextCard()); break;   // «Vazhdo»: karta e radhes
+                case 0: FTUEController.NotifyAction("menu_continue"); StartCard(AlibiFlow.NextCard()); break;   // «Vazhdo»: karta e radhes
                 case 1: ShowLevelSelect(); break;
                 case 2: StartNewCase(); break;
-                case 3: ShowIntro(); break;
+                case 3: StartTutorial(); break;   // «Si luhet»: tutoriali interaktiv i Kartes 1
                 case 4: ShowProfile(); break;
                 case 5:
                     Application.Quit();
@@ -663,6 +664,13 @@ namespace Alibi.Unity
 #endif
                     break;
             }
+        }
+
+        // «Si luhet»: Karta 1 nga e para (buxhet i plote, pa pergjigje) ne modalitet tutoriali.
+        void StartTutorial()
+        {
+            FTUEController.ReplayRequested = true;
+            AlibiFlow.StartCase(LevelCards.Card(1));
         }
 
         void ShowIntro()

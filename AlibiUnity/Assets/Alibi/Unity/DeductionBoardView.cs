@@ -72,6 +72,7 @@ namespace Alibi.Unity
                 int si = i;
                 var row = UI.Rect(nameCol, "Row" + i);
                 UI.Place(row, 0, 38 + i * 54, 176, 50);
+                FTUEController.Register("board_row_" + c.Suspects[i].Id, row);
                 UI.Avatar(row, c.Suspects[i], 34, 2, 8);
                 UI.LabelAt(row, c.Suspects[i].Name, Theme.SansSemi, 16, Theme.Text, 44, 6, 130, 22);
                 status[i] = UI.LabelAt(row, "", Theme.Sans, 12, Theme.Gold, 44, 27, 130, 18);
@@ -112,6 +113,7 @@ namespace Alibi.Unity
                     crt.offsetMin = new Vector2(0, -(38 + s2 * 54 + 50));
                     crt.offsetMax = new Vector2(0, -(38 + s2 * 54));
                     cells[s2, t] = cell;
+                    FTUEController.Register("board_cell_" + c.Suspects[s2].Id + "_" + t, crt);
                     var gridLayout = cell.gameObject.AddComponent<GridLayoutGroup>();
                     gridLayout.cellSize = new Vector2(40, 20);
                     gridLayout.spacing = new Vector2(4, 4);
