@@ -26,7 +26,9 @@ namespace Alibi.Unity
             }
         }
 
-        const float FigureScale = 4.2f; // figura e vilës ~0.42 njësi → ~1.76 m në skenat e zyrës
+        const float FigureScale = 4.2f; // SuspectFigure ~0.42 njësi → ~1.76 m (zyra dhe vila, që tani janë në metra)
+        const float CarScale = 4f;      // modeli i makinës ~1.1 njësi → ~4.4 m
+        const float Ground = -0.5f;     // lartësia e barit jashtë vilës (MapBuilder: ExtGround te −0.52 ± 0.02)
 
         StoryBeat beat;
         Camera cam;
@@ -762,35 +764,30 @@ namespace Alibi.Unity
                 for (int s = 0; s < c.N; s++)
                     for (int r = 0; r < c.RoomCount; r++)
                         if (villa.Markers[s, r] != null) villa.Markers[s, r].SetState(MarkerState.Hidden, false);
+            // MapBuilder ndërton vetë kopshtin, gardhin, shtegun, dritën e hënës dhe derën e hyrjes (në metra).
             RenderSettings.ambientLight = new Color(0.1f, 0.11f, 0.16f);
             cam.backgroundColor = Theme.Hex("#070A10");
-            var moon = AddLight(world, LightType.Directional, Vector3.zero, new Color(0.55f, 0.65f, 0.9f), 0, 0.38f, new Vector3(42f, -30f, 0));
-            moon.shadows = LightShadows.Soft;
-            var center = villa.Bounds.center;
-            Box(world, "Ground", new Vector3(center.x, -0.07f, center.z - 4f), new Vector3(46, 0.1f, 46), Mat("#111912", 0.1f));
-            Box(world, "Road", new Vector3(center.x, -0.012f, -4.0f), new Vector3(46, 0.01f, 1.5f), Mat("#1A1C20", 0.8f));
-            Box(world, "Path", new Vector3(5f, -0.01f, -1.65f), new Vector3(0.55f, 0.01f, 3.3f), Mat("#4A4740", 0.15f));
-            AddLight(world, LightType.Point, center + new Vector3(0, 3.5f, 0), new Color(1f, 0.82f, 0.58f), 12f, 0.6f);
             return villa;
         }
 
-        Transform BuildFrontDoor(out Light spill)
+        // Dera e vërtetë e vilës (MapBuilder.BuildFrontDoor): e hapim vetë, pa kontrollorin e afërsisë.
+        Transform VillaFrontDoor(VillaView villa, out Light spill)
         {
-            var frame = Mat("#2A1C12", 0.3f);
-            Box(world, "DoorFrame", new Vector3(5f, 0.28f, -0.06f), new Vector3(0.42f, 0.58f, 0.05f), frame);
-            Box(world, "DoorGlow", new Vector3(5f, 0.26f, -0.085f), new Vector3(0.32f, 0.5f, 0.01f), Glow(new Color(1f, 0.78f, 0.45f, 1f)));
-            var pivot = new GameObject("FrontDoorPivot").transform;
-            pivot.SetParent(world, false);
-            pivot.localPosition = new Vector3(4.84f, 0, -0.1f);
-            Box(pivot, "FrontDoor", new Vector3(0.16f, 0.25f, 0), new Vector3(0.32f, 0.5f, 0.03f), Mat("#6B3F22", 0.4f));
-            Box(pivot, "Knob", new Vector3(0.28f, 0.24f, -0.02f), new Vector3(0.025f, 0.025f, 0.02f), Mat("#C9A25A", 0.8f));
-            Box(world, "Step", new Vector3(5f, 0.0f, -0.25f), new Vector3(0.7f, 0.04f, 0.28f), Mat("#57524A", 0.2f));
-            var lamp = Glow(new Color(1f, 0.85f, 0.55f, 1f));
-            Prim(world, PrimitiveType.Sphere, "PorchL", new Vector3(4.7f, 0.46f, -0.12f), Vector3.one * 0.05f, lamp);
-            Prim(world, PrimitiveType.Sphere, "PorchR", new Vector3(5.3f, 0.46f, -0.12f), Vector3.one * 0.05f, lamp);
-            AddLight(world, LightType.Point, new Vector3(5f, 0.5f, -0.35f), new Color(1f, 0.8f, 0.52f), 1.6f, 1.6f);
-            spill = AddLight(world, LightType.Point, new Vector3(5f, 0.3f, -0.3f), new Color(1f, 0.75f, 0.45f), 1.4f, 0f);
+            var pivot = villa.transform.Find("FrontDoorPivot");
+            if (pivot != null)
+            {
+                var ctrl = pivot.GetComponent<FrontDoorController>();
+                if (ctrl != null) ctrl.enabled = false;
+            }
+            var hall = MapBuilder.Layout("HO");
+            spill = AddLight(world, LightType.Point, new Vector3(hall.Center.x, 1.4f, hall.Z0 + 1.6f), new Color(1f, 0.75f, 0.45f), 7f, 0f);
             return pivot;
+        }
+
+        // Vija e jashtme e gardhit në jug, si në MapBuilder.BuildExterior (kufijtë e vilës − 8 m).
+        static float GateZ(VillaView villa)
+        {
+            return villa.Bounds.min.z - 8f;
         }
 
         Transform BuildCarModel(Transform parent)
@@ -811,11 +808,12 @@ namespace Alibi.Unity
             var tail = Glow(new Color(0.9f, 0.1f, 0.08f, 1f));
             Box(car, "TailL", new Vector3(-0.555f, 0.16f, -0.17f), new Vector3(0.02f, 0.04f, 0.07f), tail);
             Box(car, "TailR", new Vector3(-0.555f, 0.16f, 0.17f), new Vector3(0.02f, 0.04f, 0.07f), tail);
-            AddLight(car, LightType.Spot, new Vector3(0.6f, 0.18f, 0), new Color(1f, 0.95f, 0.85f), 7f, 4f, new Vector3(8f, 90f, 0), 60f);
+            AddLight(car, LightType.Spot, new Vector3(0.6f, 0.18f, 0), new Color(1f, 0.95f, 0.85f), 24f, 4f, new Vector3(8f, 90f, 0), 60f);
             return car;
         }
 
-        // Skena 3 — makina arrin te vila; kamera kalon nga makina te dera; detektivi hyn.
+        // Skena 3 — makina arrin në rrugë para portës; kamera kalon nga makina te dera;
+        // detektivi kalon portën, ecën në shteg dhe hyn nga dera e vërtetë e vilës.
         void BuildVillaArrival()
         {
             var villa = BuildNightVilla(LevelCards.Card1());
@@ -823,77 +821,119 @@ namespace Alibi.Unity
             rainLayer.gameObject.SetActive(true);
             PlayLoop(rainClip, 0.22f);
             Light spill;
-            var door = BuildFrontDoor(out spill);
+            var door = VillaFrontDoor(villa, out spill);
+            var hall = MapBuilder.Layout("HO");
+            float doorX = hall.Center.x, doorZ = hall.Z0;
+            float gateZ = GateZ(villa);
+            float roadZ = gateZ - 4.2f;
+
+            // Rruga jashtë gardhit, mbi barin (bari i MapBuilder është në y ≈ −0.5).
+            Box(world, "Road", new Vector3(doorX, Ground + 0.01f, roadZ), new Vector3(110f, 0.02f, 7f), Mat("#1A1C20", 0.85f));
+            Box(world, "RoadLine", new Vector3(doorX, Ground + 0.025f, roadZ), new Vector3(110f, 0.01f, 0.15f), Mat("#BDB7A6", 0.4f));
+
             var car = BuildCarModel(world);
-            var carStart = new Vector3(-12f, 0, -4.1f);
-            var carStop = new Vector3(4.3f, 0, -4.1f);
-            var walker = Figure(world, "DET", StoryData.Detective, StoryData.DetectiveColor, new Vector3(4.55f, 0, -3.75f), 1f);
+            car.localScale = Vector3.one * CarScale;
+            var carStart = new Vector3(doorX - 48f, Ground, roadZ + 1.6f);
+            var carStop = new Vector3(doorX - 2.6f, Ground, roadZ + 1.6f);
+
+            var walkStart = new Vector3(doorX - 2.2f, Ground, roadZ + 3.3f);
+            var gate = new Vector3(doorX, Ground, gateZ - 0.6f);
+            var porch = new Vector3(doorX, -0.1f, doorZ - 1.1f);
+            var inside = new Vector3(doorX, 0f, doorZ + 2.0f);
+            var walker = Figure(world, "DET", StoryData.Detective, StoryData.DetectiveColor, walkStart, FigureScale);
             walker.gameObject.SetActive(false);
-            var doorPos = new Vector3(5f, 0, -0.32f);
+
             tickers.Add(t =>
             {
                 float k = Mathf.Clamp01(t / 3.4f);
                 k = 1f - (1f - k) * (1f - k) * (1f - k);
                 car.localPosition = Vector3.Lerp(carStart, carStop, k);
-                if (t > 3.7f && !walker.gameObject.activeSelf)
+                if (t > 3.6f && !walker.gameObject.activeSelf)
                 {
                     walker.gameObject.SetActive(true);
-                    Face(walker, doorPos);
+                    Face(walker, gate);
                 }
-                if (t > 3.7f)
+                if (t > 3.6f)
                 {
-                    float wk = Mathf.SmoothStep(0, 1, Mathf.Clamp01((t - 3.7f) / 2.8f));
-                    var p = Vector3.Lerp(new Vector3(4.55f, 0, -3.75f), doorPos, wk);
-                    if (wk < 1f) p.y = Mathf.Abs(Mathf.Sin(t * 10f)) * 0.008f;
+                    Vector3 p;
+                    if (t < 5.0f) p = Vector3.Lerp(walkStart, gate, Mathf.SmoothStep(0, 1, (t - 3.6f) / 1.4f));
+                    else if (t < 7.6f) p = Vector3.Lerp(gate, porch, Mathf.SmoothStep(0, 1, (t - 5.0f) / 2.6f));
+                    else if (t < 8.4f) p = porch;
+                    else p = Vector3.Lerp(porch, inside, Mathf.Clamp01((t - 8.4f) / 1.2f));
+                    bool moving = t < 7.6f || t > 8.4f;
+                    if (moving) p.y += Mathf.Abs(Mathf.Sin(t * 9f)) * 0.04f;
                     walker.transform.localPosition = p;
+                    if (t > 5.0f) Face(walker, new Vector3(doorX, 0, doorZ + 5f));
                 }
-                float dk = Mathf.SmoothStep(0, 1, Mathf.Clamp01((t - 6.3f) / 1.0f));
-                door.localRotation = Quaternion.Euler(0, -100f * dk, 0);
-                spill.intensity = 2.2f * dk;
-                if (t > 7.3f)
-                {
-                    float ek = Mathf.Clamp01((t - 7.3f) / 0.9f);
-                    walker.transform.localPosition = Vector3.Lerp(doorPos, new Vector3(5f, 0, 0.2f), ek);
-                }
+                float dk = Mathf.SmoothStep(0, 1, Mathf.Clamp01((t - 7.4f) / 1.0f));
+                if (door != null) door.localRotation = Quaternion.Euler(0, -90f * dk, 0);
+                spill.intensity = 2.6f * dk;
             });
             camPath = t =>
             {
                 var cp = car.position;
-                var follow = new Shot(cp + new Vector3(-2.4f, 1.25f, -2.6f), cp + new Vector3(0.4f, 0.15f, 0), 42f);
-                var final = new Shot(new Vector3(3.7f, 0.95f, -3.1f), new Vector3(5f, 0.28f, -0.1f), 38f);
+                var follow = new Shot(cp + new Vector3(-9f, 3.4f, -7f), cp + new Vector3(2f, 0.8f, 2f), 44f);
+                var final = new Shot(new Vector3(doorX + 1.2f, 2.8f, roadZ - 2.5f), new Vector3(doorX, 1.3f, doorZ), 36f);
                 float k = Mathf.SmoothStep(0, 1, Mathf.Clamp01((t - 3.0f) / 3.6f));
                 return new Shot(Vector3.Lerp(follow.Pos, final.Pos, k), Vector3.Lerp(follow.Look, final.Look, k), Mathf.Lerp(follow.Fov, final.Fov, k));
             };
         }
 
-        // Kalimi pas Kartës 3 — te hyrja; kamera shkon te rafti i lëvizur (paralajmërim për Kartën 4).
+        // Kalimi pas Kartës 3 — brenda vilës: kamera kalon nga Holli te Salloni dhe te rafti i
+        // lëvizur në murin perëndimor të Bibliotekës (paralajmërim për kalimin e Kartës 4).
         void BuildVillaShelf()
         {
             var villa = BuildNightVilla(LevelCards.Card4());
             villa.SetSecretPassageVisible(false);
             Light spill;
-            var door = BuildFrontDoor(out spill);
-            door.localRotation = Quaternion.Euler(0, -100f, 0);
+            var door = VillaFrontDoor(villa, out spill);
+            if (door != null) door.localRotation = Quaternion.Euler(0, -90f, 0);
             spill.intensity = 1.6f;
-            var walker = Figure(world, "DET", StoryData.Detective, StoryData.DetectiveColor, new Vector3(4.4f, 0, 1.0f), 1f);
-            var shelf = new Vector3(0.38f, 0.28f, 5.3f);
-            Face(walker, new Vector3(1.2f, 0, 4.6f));
-            var draft = AddLight(world, LightType.Point, shelf + new Vector3(0.25f, 0.2f, 0), new Color(0.55f, 0.72f, 1f), 1.3f, 0f);
+
+            var hall = MapBuilder.Layout("HO");
+            var lib = MapBuilder.Layout("BI");
+            // HouseDressing: ShelfW2 te (u 0.22, v 2.3) me P(u,v) = (X0 + u·Scale, Z0 + v·Scale).
+            var shelf = new Vector3(lib.X0 + 0.22f * MapBuilder.Scale, 1.1f, lib.Z0 + 2.3f * MapBuilder.Scale);
+            var walker = Figure(world, "DET", StoryData.Detective, StoryData.DetectiveColor, new Vector3(hall.Center.x + 1.6f, 0f, hall.Z0 + 5f), FigureScale);
+            Face(walker, new Vector3(hall.Center.x, 0, hall.Z1 + 4f));
+
+            var draft = AddLight(world, LightType.Point, shelf + new Vector3(1.2f, 0.6f, 0), new Color(0.55f, 0.72f, 1f), 4f, 0f);
             Light secret = villa.SecretPassage != null ? villa.SecretPassage.GetComponentInChildren<Light>(true) : null;
             tickers.Add(t =>
             {
-                float k = Mathf.Clamp01((t - 3f) / 2f);
+                float k = Mathf.Clamp01((t - 4f) / 2f);
                 float pulse = 0.6f + 0.4f * Mathf.Sin(t * 3.1f);
-                draft.intensity = 1.4f * k * pulse;
-                if (secret != null) secret.intensity = Mathf.Lerp(0.22f, 0.7f, k * pulse);
+                draft.intensity = 2.2f * k * pulse;
+                if (secret != null) secret.intensity = Mathf.Lerp(0.22f, 0.9f, k * pulse);
             });
-            camPath = t =>
+
+            // Holli → dera HO–SA (z = hall.Z1) → Salloni → dera SA–BI (x = lib.X1) → para raftit.
+            float eye = 1.7f;
+            var pos = new[]
             {
-                var a = new Shot(new Vector3(5.3f, 1.7f, -4.2f), new Vector3(4.6f, 0.3f, 1.8f), 44f);
-                var b = new Shot(new Vector3(2.5f, 1.0f, 4.4f), shelf, 34f);
-                float k = Mathf.SmoothStep(0, 1, Mathf.Clamp01((t - 1.2f) / 5.5f));
-                return new Shot(Vector3.Lerp(a.Pos, b.Pos, k), Vector3.Lerp(a.Look, b.Look, k), Mathf.Lerp(a.Fov, b.Fov, k));
+                new Vector3(hall.Center.x, eye + 0.2f, hall.Z0 + 1.6f),
+                new Vector3(hall.Center.x, eye, hall.Z1 + 3.0f),
+                new Vector3(lib.X1 + 1.5f, eye, lib.Center.z + 0.5f),
+                new Vector3(lib.X0 + 5.5f, eye - 0.2f, shelf.z - 2.2f)
             };
+            var look = new[]
+            {
+                new Vector3(hall.Center.x, 1.5f, hall.Z1 + 2f),
+                new Vector3(lib.X1, 1.5f, lib.Center.z),
+                shelf + new Vector3(2f, 0.2f, 0f),
+                shelf
+            };
+            camPath = t => AlongPath(pos, look, Mathf.Clamp01((t - 0.8f) / 6.5f), 46f, 38f);
+        }
+
+        // Kamera nëpër pika: secila pjesë me lëvizje të butë në fillim dhe në fund.
+        static Shot AlongPath(Vector3[] pos, Vector3[] look, float u, float fovFrom, float fovTo)
+        {
+            int n = pos.Length - 1;
+            float f = Mathf.Clamp01(u) * n;
+            int i = Mathf.Min((int)f, n - 1);
+            float k = Mathf.SmoothStep(0, 1, f - i);
+            return new Shot(Vector3.Lerp(pos[i], pos[i + 1], k), Vector3.Lerp(look[i], look[i + 1], k), Mathf.Lerp(fovFrom, fovTo, u));
         }
     }
 

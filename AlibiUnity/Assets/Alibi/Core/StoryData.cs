@@ -128,7 +128,7 @@ namespace Alibi.Core
                 .Say(Client, "Na ndihmoni, ju lutemi. Nuk mundemi të jetojmë aty.")
                 .Say(Detective, "Do ta zgjidh. Çdo rast, një nga një.");
 
-            b.Add(StorySceneKind.VillaArrival, Villa.ToUpperInvariant() + " · 21:30", 8f)
+            b.Add(StorySceneKind.VillaArrival, Villa.ToUpperInvariant() + " · 21:30", 10f)
                 .Narrate("Vila Dushku. Dritat janë ndezur, por askush nuk fle.")
                 .Say(Detective, "Katër të dyshuar. Një gënjeshtar. Le të fillojmë.");
 
