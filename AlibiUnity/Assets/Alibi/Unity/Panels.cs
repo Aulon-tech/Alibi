@@ -184,6 +184,14 @@ namespace Alibi.Unity
             return iy;
         }
 
+        // Deklarata thotë ku ishte vetë personi që flet (p.sh. Q1 «Ku ishe në orën X?»).
+        static bool HasOwnClaim(Statement st)
+        {
+            if (st == null || st.IsFact || st.Constraints == null) return false;
+            foreach (var k in st.Constraints) if (k.Kind == ConsKind.In && k.S == st.Suspect) return true;
+            return false;
+        }
+
         public float LastAnswer(RectTransform content, float y, float w)
         {
             var o = gm.LastOutcome;
@@ -256,6 +264,19 @@ namespace Alibi.Unity
                 foreach (var t in o.NewlyClearedTimes) hours.Add(C.Hours[t]);
                 iy += Panels.Paragraph(root, "Ora e krimit nuk mund të jetë më: " + string.Join(", ", hours.ToArray()) + ".", Theme.Sans, 15, Theme.Hex("#1F4E79"), pad, iy, iw) + 6;
             }
+            if (HasOwnClaim(st))
+            {
+                // Kontrolluesi i alibisë: e pamundur kundrejt e mundur — kurrë «e vërtetë».
+                var report = AlibiChecker.Check(C, S.Statements, st.Suspect);
+                bool impossible = report.Status == AlibiStatus.Impossible;
+                var tone = impossible ? Theme.Hex("#8E2C24") : Theme.Hex("#5A5040");
+                var abox = UI.Card(root, "AlibiCheck", Theme.WithAlpha(tone, impossible ? 0.10f : 0.06f), Theme.WithAlpha(tone, impossible ? 0.55f : 0.30f), 10);
+                UI.LabelAt(abox.transform, impossible ? "Alibia: e pamundur" : "Alibia: e mundur · jo e provuar", Theme.SansBold, 15, tone, 14, 10, iw - 28, 22);
+                float ah = Panels.Paragraph(abox.transform, AlibiChecker.Explain(C, report), Theme.Sans, 14, Theme.ParchInk, 14, 34, iw - 28);
+                float abh = 34 + ah + 12;
+                UI.Place(abox.rectTransform, pad, iy, iw, abh);
+                iy += abh + 8;
+            }
             if (o.Conflict != null)
             {
                 var box = UI.Card(root, "Conflict", Theme.WithAlpha(Theme.Hex("#8E2C24"), 0.10f), Theme.WithAlpha(Theme.Hex("#8E2C24"), 0.55f), 10);
@@ -292,6 +313,8 @@ namespace Alibi.Unity
             }
             var lies = new HashSet<int>();
             if (S.IsOver) foreach (var l in S.Lies()) lies.Add(l.Id);
+            var alibi = new Dictionary<int, AlibiReport>();
+            for (int k = 0; k < C.N; k++) alibi[k] = AlibiChecker.Check(C, S.Statements, k);
             for (int i = S.Statements.Count - 1; i >= 0; i--)
             {
                 var st = S.Statements[i];
@@ -311,6 +334,8 @@ namespace Alibi.Unity
                 cy += Panels.Paragraph(root, st.Formal, Theme.Mono, 13, Theme.Hex("#7A5A22"), pad, cy, iw) + 6;
                 var tags = new List<KeyValuePair<string, Color>>();
                 if (flagged) tags.Add(new KeyValuePair<string, Color>("Në kontradiktë", Theme.Hex("#8E2C24")));
+                if (st.Suspect >= 0 && AlibiChecker.InConflict(alibi[st.Suspect], st.Id)) tags.Add(new KeyValuePair<string, Color>("Alibi e pamundur", Theme.Hex("#8E2C24")));
+                else if (HasOwnClaim(st)) tags.Add(new KeyValuePair<string, Color>("Alibi e mundur · jo e provuar", Theme.ParchMuted));
                 if (S.IsOver && lies.Contains(st.Id)) tags.Add(new KeyValuePair<string, Color>("Gënjeshtër e fajtorit", Theme.Hex("#8E2C24")));
                 if (S.IsOver && st.IsMistake) tags.Add(new KeyValuePair<string, Color>("Gabim i pavullnetshëm (R05)", Theme.Hex("#7A5A22")));
                 if (S.IsCleared(st.Suspect)) tags.Add(new KeyValuePair<string, Color>("E vërtetuar", Theme.Hex("#1F4E79")));
