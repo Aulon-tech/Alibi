@@ -41,6 +41,9 @@ namespace Alibi.Unity
             panel.rectTransform.anchorMax = new Vector2(0.85f, 0.9f);
             panel.rectTransform.offsetMin = panel.rectTransform.offsetMax = Vector2.zero;
             var panelR = panel.rectTransform;
+            // BUG-A2: Unity e çon klikimin te prindi i parë që ka handler. Pa këtë, çdo klikim brenda
+            // panelit binte te butoni i sfondit dhe e mbyllte Profilin. Handler-i bosh e ndal këtu.
+            panel.gameObject.AddComponent<ClickRelay>();
 
             // Kornize ari
             UI.Border(panelR, Theme.WithAlpha(Theme.Gold, 0.5f), 20);
@@ -216,10 +219,12 @@ namespace Alibi.Unity
             }
         }
 
+        // BUG-A3: titulli merret nga vetë karta (si te «Kartat e niveleve»), jo nga specifikimi i nivelit.
+        // Spec(3).Name jepte «Sabotimi», ndërsa Karta 3 është vrasje.
         string CardTitle(int card)
         {
-            var spec = LevelCards.Spec(card);
-            return spec != null ? "Karta " + card + " — " + spec.Name : "Karta " + card;
+            var c = LevelCards.Card(card);
+            return c != null && c.CardNumber == card && !string.IsNullOrEmpty(c.Title) ? c.Title : "Karta " + card;
         }
 
         string LevelName(int next)
@@ -235,7 +240,8 @@ namespace Alibi.Unity
         {
             if (root != null) Destroy(root.gameObject);
             if (onClose != null) onClose();
-            Destroy(this);
+            // OBS-A4: fshihet i gjithë objekti «_ProgressPanel», jo vetëm komponenti, që të mos mbetet bosh në skenë.
+            Destroy(gameObject);
         }
     }
 }
