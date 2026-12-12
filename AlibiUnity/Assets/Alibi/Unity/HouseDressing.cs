@@ -325,9 +325,6 @@ namespace Alibi.Unity
             var c = view.Case;
             var rooms = HouseSpawns.Assign(c);
             var taken = new Dictionary<int, List<Vector3>>();
-            // Standard materials — NO emission/glow, lit by per-figure point light
-            var skinMat = kit.Mat("#F5D4B0", 0.55f);   // warm peach skin, moderate sheen
-            var shoeMat = kit.Mat("#2A2220", 0.4f);     // dark shoes
 
             for (int s = 0; s < c.N; s++)
             {
@@ -345,24 +342,10 @@ namespace Alibi.Unity
                 var visual = new GameObject("Visual");
                 visual.transform.SetParent(go.transform, false);
 
-                // Clothing material — standard lit, NO glow/emission
-                var bodyMat = kit.Mat(info.ColorHex, 0.4f);
-                // Hair color varies by suspect
-                string hairHex;
-                switch (info.Id)
-                {
-                    case "D": hairHex = "#3B2A22"; break;  // Drita — dark brown
-                    case "G": hairHex = "#5A4630"; break;  // Genta — lighter brown
-                    case "A": hairHex = "#2A1A12"; break;  // Arta — very dark
-                    case "E": hairHex = "#6B6B6B"; break;  // Elmazi — grey
-                    default:  hairHex = "#1A1410"; break;   // dark hair
-                }
-                var hairMat = kit.Mat(hairHex, 0.2f);
-
-                BuildHumanoidBody(visual.transform, bodyMat, skinMat, hairMat, shoeMat);
-
-                // Add role-specific props on top
-                RoleLook.Attach(visual.transform, info.Id, kit);
+                // Figura e gjallë (SuspectFigure): ngjyra nga info.ColorHex, flokët dhe aksesorët sipas rolit,
+                // frymëmarrje, të folur dhe kthim nga lojtari. Zmadhohet nga ~0.45 në ~1.8 m.
+                var figure = SuspectFigure.Build(visual.transform, info);
+                figure.transform.localScale = Vector3.one * SuspectFigure.GameScale;
 
                 // --- KLIKIMI: hap panelin e pyetjeve (më parë e bënte SuspectMarker) ---
                 var clickGo = new GameObject("ClickTarget");
@@ -391,7 +374,8 @@ namespace Alibi.Unity
                 // --- NAME LABEL (world-space, hidden until player is near) ---
                 var nameGo = new GameObject("NameLabel");
                 nameGo.transform.SetParent(go.transform, false);
-                nameGo.transform.localPosition = new Vector3(0, 2.05f, 0);
+                // Mbi kokë, sipas HeadTop (përfshin kapelën); ResidentFigure e ndjek çdo frame.
+                nameGo.transform.position = figure.HeadTop.position + Vector3.up * ResidentFigure.LabelLift;
                 var nameCanvas = nameGo.AddComponent<Canvas>();
                 nameCanvas.renderMode = RenderMode.WorldSpace;
                 nameCanvas.sortingOrder = 100;
@@ -419,6 +403,7 @@ namespace Alibi.Unity
                 res.Life = life;
                 res.Suspect = s;
                 res.Visual = visual;
+                res.Figure = figure;
                 res.NameLabel = nameGo;
                 life.Residents.Add(res);
             }
@@ -1277,6 +1262,12 @@ namespace Alibi.Unity
         public int Suspect;
         public GameObject Visual;
         public GameObject NameLabel;
+        public SuspectFigure Figure;
+
+        public const float LabelLift = 0.12f; // metra mbi HeadTop
+
+        CameraRig rig;
+        bool facingPlayer;
 
         void Update()
         {
@@ -1289,6 +1280,27 @@ namespace Alibi.Unity
                 default: show = true; break;
             }
             if (Visual.activeSelf != show) Visual.SetActive(show);
+
+            // Emri qëndron mbi HeadTop (koka merr frymë dhe lëviz pak).
+            if (Figure != null && NameLabel != null)
+                NameLabel.transform.position = Figure.HeadTop.position + Vector3.up * LabelLift;
+
+            // GameManager e shfaq emrin kur lojtari është afër: atëherë figura kthehet nga ai.
+            bool near = show && NameLabel != null && NameLabel.activeSelf;
+            if (Figure != null)
+            {
+                if (near)
+                {
+                    if (rig == null) rig = Finder.First<CameraRig>();
+                    if (rig != null && rig.Mode != CameraMode.Overview) Figure.LookAt(rig.FpPosition);
+                    facingPlayer = true;
+                }
+                else if (facingPlayer)
+                {
+                    Figure.ClearLook();
+                    facingPlayer = false;
+                }
+            }
 
             // Billboard: make name label always face the camera
             if (NameLabel != null && NameLabel.activeSelf)

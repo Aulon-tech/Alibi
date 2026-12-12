@@ -1266,6 +1266,9 @@ namespace Alibi.Unity
                 return;
             }
             LastOutcome = outcome;
+            // I dyshuari që u pyet flet për pak çaste (SuspectFigure.Talk).
+            foreach (var res in villa.GetComponentsInChildren<ResidentFigure>())
+                if (res.Suspect == asked.Suspect && res.Figure != null) res.Figure.Talk(2.5f);
             var step = CurrentTutorialStep;
             if (step != null && step.Fill != null && step.Fill.Key == asked.Key) TutorialIndex++;
             if (asked.Time >= 0) currentTime = asked.Time;
