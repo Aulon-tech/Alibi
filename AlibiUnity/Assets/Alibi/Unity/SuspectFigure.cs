@@ -43,11 +43,18 @@ namespace Alibi.Unity
         bool restSet;
         float talkUntil = -1f;
 
+        // Përgjigjja ndaj një pyetjeje: gjesti i kokës (Po / Jo) dhe kthimi nga detektivi.
+        public enum Gesture { None, Nod, Shake }
+        Gesture gesture;
+        float gestureStart = -1f;
+        float faceUntil = -1f;
+
         static Shader s_cachedShader;
         static readonly Dictionary<string, Material> s_mats = new Dictionary<string, Material>();
 
         const float TurnSpeed = 3.5f;
         const float TalkBlendSpeed = 4.5f;
+        const float GestureTime = 1.1f;
 
         // ───────────── pamja e secilit ─────────────
 
@@ -284,6 +291,43 @@ namespace Alibi.Unity
             talkUntil = Time.time + seconds;
         }
 
+        // Përgjigjet ndaj një pyetjeje: flet aq gjatë sa e kërkon përgjigjja, tund kokën
+        // për «Po» / «Jo» dhe, nëse jepet face, kthehet nga detektivi derisa mbaron.
+        public void Answer(string text, Vector3? face = null)
+        {
+            float seconds = TalkSeconds(text);
+            Talk(seconds);
+            gesture = GestureFor(text);
+            gestureStart = gesture != Gesture.None ? Time.time : -1f;
+            if (face.HasValue)
+            {
+                LookAt(face.Value);
+                faceUntil = talkUntil + 0.6f;
+            }
+        }
+
+        // Sa sekonda flet figura për një përgjigje: rreth 0.3 s për fjalë, brenda 1.6–5 s.
+        public static float TalkSeconds(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return 2.5f;
+            int words = text.Split(new[] { ' ', '\t', '\n' }, System.StringSplitOptions.RemoveEmptyEntries).Length;
+            return Mathf.Clamp(1.2f + words * 0.3f, 1.6f, 5f);
+        }
+
+        // «Po, …» → pohim me kokë; «Jo, …» → mohim me kokë; çdo gjë tjetër → pa gjest.
+        public static Gesture GestureFor(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return Gesture.None;
+            int i = 0;
+            while (i < text.Length && !char.IsLetter(text[i])) i++;
+            int start = i;
+            while (i < text.Length && char.IsLetter(text[i])) i++;
+            string first = text.Substring(start, i - start);
+            if (string.Equals(first, "Po", System.StringComparison.OrdinalIgnoreCase)) return Gesture.Nod;
+            if (string.Equals(first, "Jo", System.StringComparison.OrdinalIgnoreCase)) return Gesture.Shake;
+            return Gesture.None;
+        }
+
         // Kthehet nga drejtimi që kishte kur u vendos.
         public void ClearLook()
         {
@@ -340,7 +384,27 @@ namespace Alibi.Unity
                 Mathf.Sin(Time.time * 8.5f + phaseOffset) * 8f,
                 Mathf.Sin(Time.time * 4f + phaseOffset * 1.3f) * 4f,
                 0f);
-            if (headPivot != null) headPivot.localRotation = Quaternion.Slerp(idleHead, talkHead, talkingWeight);
+            Quaternion head = Quaternion.Slerp(idleHead, talkHead, talkingWeight);
+
+            // Gjesti Po / Jo: dy-tri lëvizje të qarta që shuhen gradualisht brenda GestureTime.
+            if (gestureStart >= 0f)
+            {
+                float g = Time.time - gestureStart;
+                if (g >= GestureTime)
+                {
+                    gesture = Gesture.None;
+                    gestureStart = -1f;
+                }
+                else
+                {
+                    float fade = 1f - g / GestureTime;
+                    Quaternion move = gesture == Gesture.Nod
+                        ? Quaternion.Euler(Mathf.Sin(g * Mathf.PI * 2f * 2.2f) * 14f * fade, 0f, 0f)
+                        : Quaternion.Euler(0f, Mathf.Sin(g * Mathf.PI * 2f * 2.6f) * 18f * fade, 0f);
+                    head = Quaternion.Slerp(head, Quaternion.identity, fade * 0.7f) * move;
+                }
+            }
+            if (headPivot != null) headPivot.localRotation = head;
 
             Quaternion idleL = Quaternion.Euler(Mathf.Sin(Time.time * 1.2f + phaseOffset) * 2f, 0f, -4f);
             Quaternion idleR = Quaternion.Euler(Mathf.Sin(Time.time * 1.2f + phaseOffset) * 2f, 0f, 4f);
@@ -349,7 +413,14 @@ namespace Alibi.Unity
             if (leftArmPivot != null) leftArmPivot.localRotation = Quaternion.Slerp(idleL, talkL, talkingWeight);
             if (rightArmPivot != null) rightArmPivot.localRotation = Quaternion.Slerp(idleR, talkR, talkingWeight);
 
-            // 3. Kthimi i ngadaltë rreth boshtit Y
+            // 3. Pas përgjigjes kthehet nga drejtimi i vet (ResidentFigure e rikthen nga lojtari kur është afër).
+            if (faceUntil > 0f && Time.time > faceUntil)
+            {
+                faceUntil = -1f;
+                ClearLook();
+            }
+
+            // 4. Kthimi i ngadaltë rreth boshtit Y
             if (hasTargetRotation)
                 transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, Time.deltaTime * TurnSpeed);
         }

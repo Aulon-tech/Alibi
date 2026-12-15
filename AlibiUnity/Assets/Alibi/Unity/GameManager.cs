@@ -1266,9 +1266,14 @@ namespace Alibi.Unity
                 return;
             }
             LastOutcome = outcome;
-            // I dyshuari që u pyet flet për pak çaste (SuspectFigure.Talk).
+            // I dyshuari që u pyet përgjigjet: flet sa e gjatë është përgjigjja, tund kokën për Po / Jo
+            // dhe kthehet nga detektivi (ose nga kamera në pamjen nga lart).
+            string answer = outcome.Statement != null ? outcome.Statement.Text : null;
+            Vector3? face = null;
+            if (rig != null && rig.Mode != CameraMode.Overview) face = rig.FpPosition;
+            else if (Camera.main != null) face = Camera.main.transform.position;
             foreach (var res in villa.GetComponentsInChildren<ResidentFigure>())
-                if (res.Suspect == asked.Suspect && res.Figure != null) res.Figure.Talk(2.5f);
+                if (res.Suspect == asked.Suspect && res.Figure != null) res.Figure.Answer(answer, face);
             var step = CurrentTutorialStep;
             if (step != null && step.Fill != null && step.Fill.Key == asked.Key) TutorialIndex++;
             if (asked.Time >= 0) currentTime = asked.Time;
