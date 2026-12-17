@@ -20,6 +20,7 @@ namespace Alibi.Unity
         CaseDefinition caseDef;
         CameraRig rig;
         VillaView villa;
+        GameAudio sound;
         // ScreenLabels labels;  // REMOVED — floating neon letters disabled
         PropagationAnimator animator;
         Canvas canvas;
@@ -126,6 +127,8 @@ namespace Alibi.Unity
 
             SceneSetup.Lights(transform, villa.Bounds);
             rig = CameraRig.Create(transform, Theme.Night);
+            // Ambienti i vilës (ora + era) dhe zërat e reagimit — të gjithë me kod, pa skedarë.
+            sound = GameAudio.Create(transform, rig.Cam);
             rig.Target = villa.Bounds;
             villa.Rig = rig;
             villa.RoomClicked = OnRoomClicked;
@@ -1266,6 +1269,7 @@ namespace Alibi.Unity
                 return;
             }
             LastOutcome = outcome;
+            if (sound != null) sound.Question(outcome); // zëri i pyetjes + kontradiktë / i vërtetuar
             // I dyshuari që u pyet flet për pak çaste (SuspectFigure.Talk).
             foreach (var res in villa.GetComponentsInChildren<ResidentFigure>())
                 if (res.Suspect == asked.Suspect && res.Figure != null) res.Figure.Talk(2.5f);
@@ -1366,6 +1370,7 @@ namespace Alibi.Unity
                 extra = " " + QuestionEngine.JoinNames(names) + (names.Count > 1 ? " dolën" : " doli") + " jashtë dyshimit.";
             }
             Panels.Toast(canvas.transform, outcome.Message + extra, new Color(0.72f, 0.62f, 1f), 5f);
+            if (sound != null) sound.Outcome(outcome, 1.2f); // pas zilës së laboratorit
             AfterForensicChange(outcome);
         }
 
@@ -1473,6 +1478,7 @@ namespace Alibi.Unity
                 return;
             }
             CloseOverlay();
+            if (sound != null) sound.Accusation(o.Verdict.Won); // fitore / humbje
             if (o.Verdict.Won && caseDef.CardNumber > 0) AlibiFlow.RecordWin(caseDef.CardNumber, Session.Stars);
             currentTime = caseDef.CrimeTime;
             tab = 0;
@@ -1491,6 +1497,7 @@ namespace Alibi.Unity
 
         public void Restart()
         {
+            if (sound != null) sound.ResetRound();
             StartSession(true);
             Session.Begin();
             RefreshAll();
