@@ -254,7 +254,7 @@ namespace Alibi.Unity
             stepStart = Time.unscaledTime;
             moveArmed = false;
             ShowNote(s);
-            if (beacon != null) beacon.Show(WorldTarget(s.World), WorldTarget(s.Path), WorldTarget(s.RoomRing), s.MiniRoom);
+            if (beacon != null) beacon.Show(s.World, s.Path, s.RoomRing, s.MiniRoom);
             lastTargets.Clear();
         }
 

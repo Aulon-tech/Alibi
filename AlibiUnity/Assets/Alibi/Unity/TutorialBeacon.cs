@@ -1,6 +1,7 @@
 // TutorialBeacon.cs — udhëzuesi 3D i tutorialit: unaze e arte ne dysheme (0.6 m, pulson),
-// rreze drite e lehte 2.5 m, shigjete mbi koke qe lekundet, pika te arta çdo 1 m deri te dera,
-// dhe dhoma ne harten e vogel qe pulson. Kur lojtari arrin, feneri tkurret per 0.3 s.
+// rreze drite e lehte 2.5 m, shigjete mbi koke qe lekundet, pika te arta prej 0.42 m çdo 1.4 m
+// deri te objektivi, dhe dhoma ne harten e vogel qe pulson. Pikat ndizen sapo hapi jep Path
+// (pa kusht largesie) dhe fiken kur lojtari arrin; feneri tkurret per 0.3 s.
 
 using System.Collections.Generic;
 using UnityEngine;
@@ -18,8 +19,14 @@ namespace Alibi.Unity
     {
         const float RingRadius = 0.6f;
         const float BeamHeight = 2.5f;
+        // Pikat e dyshemese: 0.16 m ishin thuajse te padukshme ne dhoma 12 m te gjera.
+        const float DotSize = 0.42f;   // diametri ne metra
+        const float DotStep = 1.4f;    // sa larg njera-tjetres
+        const float DotLift = 0.08f;   // mbi dysheme, mbi qilima dhe pragje
 
         Transform target, pathTarget, areaTarget;
+        string worldKey, pathKey, areaKey;
+        bool arrived;
         string miniRoom;
         Transform ring, beam, chevron, areaRing;
         readonly List<Transform> dots = new List<Transform>();
@@ -37,37 +44,73 @@ namespace Alibi.Unity
             beam = Beam();
             chevron = Chevron();
             areaRing = Disc("AreaRing", 1f, Theme.Ghost(Theme.WithAlpha(gold, 0.9f)), true);
-            dotMat = Theme.Ghost(Theme.WithAlpha(gold, 0.85f));
+            dotMat = DotMaterial();
             Show(null, null, null, null);
         }
 
-        public void Show(Transform world, Transform path, Transform area, string miniRoomId)
+        // Objektivat jepen me çelës, jo me Transform: figura e nje te dyshuari mund te
+        // rindertohet gjate lojes, prandaj rizgjidhen çdo frame (Resolve). Keshtu pikat
+        // nuk mbeten te fikura sepse objektivi ende nuk ishte regjistruar kur nisi hapi.
+        public void Show(string worldKey, string pathKey, string areaKey, string miniRoomId)
         {
-            target = world;
-            pathTarget = path;
-            areaTarget = area;
+            this.worldKey = worldKey;
+            this.pathKey = pathKey;
+            this.areaKey = areaKey;
+            target = Resolve(worldKey);
+            pathTarget = Resolve(pathKey);
+            areaTarget = Resolve(areaKey);
             arriving = false;
+            arrived = false;
             shrink = 1f;
             SetMini(miniRoomId);
             bool on = target != null;
             ring.gameObject.SetActive(on);
             beam.gameObject.SetActive(on);
             chevron.gameObject.SetActive(on);
-            areaRing.gameObject.SetActive(area != null);
+            areaRing.gameObject.SetActive(areaTarget != null);
             if (pathTarget == null) foreach (var d in dots) d.gameObject.SetActive(false);
         }
 
-        // Lojtari arriti: feneri tkurret ne objektiv.
+        static Transform Resolve(string key)
+        {
+            return key != null ? FTUEController.WorldTarget(key) : null;
+        }
+
+        // Lojtari arriti: feneri tkurret ne objektiv dhe pikat fiken.
+        // Ne hapat qe vetem udhezojne (Path pa World) shtegu mbetet, qe pikat te mos
+        // pulsojne e te zhduken mes hapave derisa lojtari ende nuk ka arritur.
         public void Arrive()
         {
-            if (target != null) arriving = true;
+            if (target == null) return;
+            arriving = true;
+            arrived = true;
             foreach (var d in dots) d.gameObject.SetActive(false);
             pathTarget = null;
+            pathKey = null;
         }
 
         void Update()
         {
             float t = Time.unscaledTime;
+
+            // Rizgjidh objektivat: figurat e te dyshuarve mund te rindertohen, dhe nje hap
+            // mund te kete nisur para se ato te regjistroheshin.
+            if (target == null && !arrived && worldKey != null)
+            {
+                target = Resolve(worldKey);
+                if (target != null)
+                {
+                    ring.gameObject.SetActive(true);
+                    beam.gameObject.SetActive(true);
+                    chevron.gameObject.SetActive(true);
+                }
+            }
+            if (pathTarget == null && pathKey != null) pathTarget = Resolve(pathKey);
+            if (areaTarget == null && areaKey != null)
+            {
+                areaTarget = Resolve(areaKey);
+                if (areaTarget != null) areaRing.gameObject.SetActive(true);
+            }
             if (arriving)
             {
                 shrink = Mathf.MoveTowards(shrink, 0f, Time.unscaledDeltaTime / 0.3f);
@@ -115,7 +158,9 @@ namespace Alibi.Unity
             UpdateMini(t);
         }
 
-        // Pika çdo 1 m nga lojtari te dera; zhduken kur lojtari kalon pranë tyre.
+        // Pika ne dysheme nga lojtari te objektivi, çdo DotStep metra. Jane te medha dhe
+        // plotesisht te dukshme qe ne frame-in e pare: pa kusht largesie dhe pa pritur asnje
+        // veprim. Zhduken vetem kur lojtari arrin vertet te objektivi (Arrive).
         void UpdateDots()
         {
             if (pathTarget == null) return;
@@ -125,22 +170,27 @@ namespace Alibi.Unity
             var end = pathTarget.position;
             var flat = new Vector3(end.x - feet.x, 0, end.z - feet.z);
             float len = flat.magnitude;
-            int n = Mathf.Clamp(Mathf.FloorToInt(len), 0, 40);
-            while (dots.Count < n) dots.Add(Disc("Dot", 0.16f, dotMat, true));
+            // Te pakten nje pike sa kohe qe objektivi nuk eshte nen kembe: me FloorToInt(len)
+            // nuk dilte asnje pike kur Drita ishte me afer se nje meter.
+            int n = len > 0.5f ? Mathf.Clamp(Mathf.RoundToInt(len / DotStep), 1, 40) : 0;
+            while (dots.Count < n) dots.Add(Disc("Dot", DotSize, dotMat, true));
             var dir = len > 0.01f ? flat / len : Vector3.zero;
+            float t = Time.unscaledTime;
             for (int i = 0; i < dots.Count; i++)
             {
                 bool on = i < n;
                 var d = dots[i];
                 if (d.gameObject.activeSelf != on) d.gameObject.SetActive(on);
                 if (!on) continue;
-                float along = i + 1f;
+                // Pikat ndahen njetrajtesisht nga kembet deri te objektivi.
+                float along = len * (i + 1) / (n + 1f);
                 var pos = feet + dir * along;
-                pos.y = feet.y + 0.03f;
+                pos.y = feet.y + DotLift;
                 d.position = pos;
-                // zbehen afer lojtarit: pika e pare eshte gjysme e dukshme
-                float s = Mathf.Clamp01((along - 0.6f) / 0.8f);
-                d.localScale = new Vector3(0.16f * s, 0.16f * s, 1f);
+                // Vale qe ecen drejt objektivit: syri e kap shtegun menjehere.
+                float wave = 1f + 0.18f * Mathf.Sin(t * 4.5f - i * 0.9f);
+                float s = DotSize * wave;
+                d.localScale = new Vector3(s, s, 1f);
             }
         }
 
@@ -192,12 +242,15 @@ namespace Alibi.Unity
             return go.transform;
         }
 
+        // Materiali i pikave: ar i plote (pa tejdukshmeri) dhe ne radhe mbi dritat e tjera
+        // te tutorialit, qe dyshemeja ose rrezja e dritës te mos i zbehin.
         Material dotDisc;
         Material DotMaterial()
         {
             if (dotDisc != null) return dotDisc;
-            dotDisc = Theme.Ghost(Theme.WithAlpha(Theme.Gold, 0.85f));
+            dotDisc = Theme.Ghost(Theme.GoldText);
             dotDisc.mainTexture = CircleTexture();
+            dotDisc.renderQueue = 3100;
             return dotDisc;
         }
 
