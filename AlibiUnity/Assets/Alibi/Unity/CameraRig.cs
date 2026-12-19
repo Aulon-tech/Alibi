@@ -271,15 +271,25 @@ namespace Alibi.Unity
                 var worldMove = yawRot * move;
                 var desired = fpPosition + worldMove * MoveSpeed * dt;
 
-                // Simple collision: raycast in move direction
+                // Përplasja: kapsulë nga mbi StepUp (që hapat e shkallëve të mos bllokojnë) deri te sytë.
+                // Më parë ishte vetëm një sferë në lartësinë e syve, prandaj tavolinat, divanet dhe
+                // shtretërit (më të ulët se ~1.35 m) nuk e ndalnin lojtarin.
                 RaycastHit hit;
-                if (Physics.SphereCast(fpPosition, CollisionRadius, worldMove, out hit, worldMove.magnitude * MoveSpeed * dt + 0.1f))
+                var feet = fpPosition + Vector3.down * EyeHeight;
+                var low = feet + Vector3.up * (StepUp + CollisionRadius);
+                if (low.y > fpPosition.y) low = fpPosition;
+                float castDist = worldMove.magnitude * MoveSpeed * dt + 0.1f;
+                if (Physics.CapsuleCast(low, fpPosition, CollisionRadius, worldMove, out hit, castDist, ~0, QueryTriggerInteraction.Ignore))
                 {
                     if (hit.distance > CollisionRadius)
                         desired = fpPosition + worldMove * (hit.distance - CollisionRadius);
                     else
                         desired = fpPosition;
                 }
+
+                // Rënia: mos lejo hapin nëse dyshemeja poshtë pikës së re bie më shumë se StepUp
+                // (p.sh. anash shkallëve ose nga sheshpushimi), përveç kur ecet nga një hap shkalle te tjetri.
+                if (!SafeToStep(desired)) desired = fpPosition;
 
                 // Clamp Y so player stays near eye level within rooms
                 desired.y = Mathf.Clamp(desired.y, -3f + EyeHeight, MapBuilder.UpperFloor + MapBuilder.WallHeight - 0.3f);
@@ -289,21 +299,47 @@ namespace Alibi.Unity
             FollowGround(dt);
         }
 
-        // Mban syrin mbi dyshemene qe ka nen kembe. Pa kete, ecja eshte vetem horizontale
-        // dhe kati i siperm (Korridori i Kartes 2) nuk arrihet kurre.
-        void FollowGround(float dt)
+        // Dyshemeja më e lartë poshtë një pozicioni të syve (deri në StepUp mbi këmbët).
+        // stairs = ajo dysheme është një hap shkalle (përdhesë–kat ose bodrum).
+        bool GroundBelow(Vector3 eye, out float groundY, out bool stairs)
         {
-            var origin = fpPosition + Vector3.up * StepUp;
+            var origin = eye + Vector3.up * StepUp;
             float maxDist = StepUp + EyeHeight + 3f;
             var hits = Physics.RaycastAll(origin, Vector3.down, maxDist, ~0, QueryTriggerInteraction.Ignore);
-            float best = float.NegativeInfinity;
+            groundY = float.NegativeInfinity;
+            stairs = false;
             for (int i = 0; i < hits.Length; i++)
             {
                 if (hits[i].normal.y < 0.5f) continue;                             // mure dhe anet e hapave
                 if (hits[i].collider.gameObject.name == "ClickTarget") continue;   // figurat e te dyshuarve
-                if (hits[i].point.y > best) best = hits[i].point.y;
+                if (hits[i].point.y > groundY)
+                {
+                    groundY = hits[i].point.y;
+                    string n = hits[i].collider.gameObject.name;
+                    stairs = n.StartsWith("Step") || n.StartsWith("CellarStep");
+                }
             }
-            if (best == float.NegativeInfinity) return;   // s'ka dysheme poshte: mos e prek lartesine
+            return groundY != float.NegativeInfinity;
+        }
+
+        // A mund të shkelë lojtari te pozicioni i ri pa rënë më shumë se StepUp?
+        bool SafeToStep(Vector3 desiredEye)
+        {
+            float curY, newY;
+            bool curStairs, newStairs;
+            if (!GroundBelow(fpPosition, out curY, out curStairs)) return true;  // s'dihet ku është: mos e blloko
+            if (!GroundBelow(desiredEye, out newY, out newStairs)) return false; // poshtë s'ka asgjë: boshllëk
+            if (curY - newY <= StepUp) return true;
+            return curStairs && newStairs;                                       // nga një hap shkalle te tjetri
+        }
+
+        // Mban syrin mbi dyshemene qe ka nen kembe. Pa kete, ecja eshte vetem horizontale
+        // dhe kati i siperm (Korridori i Kartes 2) nuk arrihet kurre.
+        void FollowGround(float dt)
+        {
+            float best;
+            bool onStairs;
+            if (!GroundBelow(fpPosition, out best, out onStairs)) return;   // s'ka dysheme poshte: mos e prek lartesine
 
             float targetY = best + EyeHeight;
             if (targetY > fpPosition.y + StepUp) return;  // parvaz i larte, jo hap: mos u ngjit

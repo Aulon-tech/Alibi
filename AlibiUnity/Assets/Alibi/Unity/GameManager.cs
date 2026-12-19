@@ -973,16 +973,25 @@ namespace Alibi.Unity
         void BuildTabs()
         {
             UI.Clear(tabsRow);
-            // Shirit pergamene nën tabet, që teksti të lexohet mbi skenën 3D.
-            var tabsBg = Panels.ParchmentCard(tabsRow, "TabsBg");
-            UI.Stretch(tabsBg.rectTransform, 0, 0, 0, 0);
+            // Dy tabet marrin gjerësinë sipas tekstit, me hapësirë të dukshme mes tyre; shiriti
+            // pergamene pas tyre mbaron pas tab-it të dytë, jo në fund të panelit.
+            const int TabFont = 16;
+            const float TabPad = 40f, TabGap = 14f, RowPad = 6f;
             string first = Session.IsOver ? "Rezultati" : "Marrja në pyetje";
-            var a = UI.Button(tabsRow, first, tab == 0 ? BtnStyle.TabOn : BtnStyle.Tab, () => SetTab(0), 16, 10);
-            UI.Place(a.Rect, 0, 0, 220, 44);
             int flagged = Session.Flagged.Count;
-            string second = "Dosja e dëshmive (" + Session.Statements.Count + ")" + (flagged > 0 && !Session.IsOver ? "  <color=#F09A8F>!</color>" : "");
-            var b = UI.Button(tabsRow, second, tab == 1 ? BtnStyle.TabOn : BtnStyle.Tab, () => SetTab(1), 16, 10);
-            UI.Place(b.Rect, 228, 0, 280, 44);
+            bool mark = flagged > 0 && !Session.IsOver;
+            string secondPlain = "Dosja e dëshmive (" + Session.Statements.Count + ")";
+            string second = secondPlain + (mark ? "  <color=#F09A8F>!</color>" : "");
+            // UI.Button përdor Theme.SansSemi kur nuk jepet font; etiketa e kuqe matet pa tag-et.
+            float wa = UI.TextWidth(first, Theme.SansSemi, TabFont) + TabPad;
+            float wb = UI.TextWidth(secondPlain + (mark ? "  !" : ""), Theme.SansSemi, TabFont) + TabPad;
+
+            var tabsBg = Panels.ParchmentCard(tabsRow, "TabsBg");
+            UI.Place(tabsBg.rectTransform, 0, 0, RowPad + wa + TabGap + wb + RowPad, 44);
+            var a = UI.Button(tabsRow, first, tab == 0 ? BtnStyle.TabOn : BtnStyle.Tab, () => SetTab(0), TabFont, 10);
+            UI.Place(a.Rect, RowPad, 0, wa, 44);
+            var b = UI.Button(tabsRow, second, tab == 1 ? BtnStyle.TabOn : BtnStyle.Tab, () => SetTab(1), TabFont, 10);
+            UI.Place(b.Rect, RowPad + wa + TabGap, 0, wb, 44);
             FTUEController.Register("panel_evidence_tab", b.Rect);
         }
 

@@ -1175,6 +1175,14 @@ namespace Alibi.Unity
                     : new Vector3(winW - 0.1f, windowH - 0.1f, WallThickness * 0.3f);
                 Box(root, "Glass", glassCenter, glassSize, glassMat);
 
+                // Xhami është vetëm pamje, pa collider: lojtari dilte jashtë nga dritarja.
+                // Ky bllok i padukshëm e mbyll gjithë hapësirën e dritares.
+                Vector3 blockSize = vertical
+                    ? new Vector3(WallThickness, windowH, winW)
+                    : new Vector3(winW, windowH, WallThickness);
+                var blocker = Box(root, "WindowBlocker", glassCenter, blockSize, glassMat, true);
+                blocker.GetComponent<Renderer>().enabled = false;
+
                 // Window frame (sill + top + sides)
                 var frameMat = Theme.Lit(Theme.Hex("#3A3028"), 0.15f);
                 float frameT = 0.06f;
@@ -1200,9 +1208,10 @@ namespace Alibi.Unity
             {
                 float pillarLen = seg.y - cur;
                 float pillarMid = (cur + seg.y) * 0.5f;
+                // winBottom, jo WindowBottom: te dritaret e larta të shkallëve shtylla binte në lartësi të gabuar.
                 Vector3 center = vertical
-                    ? new Vector3(at, baseY + WindowBottom + windowH * 0.5f, pillarMid)
-                    : new Vector3(pillarMid, baseY + WindowBottom + windowH * 0.5f, at);
+                    ? new Vector3(at, baseY + winBottom + windowH * 0.5f, pillarMid)
+                    : new Vector3(pillarMid, baseY + winBottom + windowH * 0.5f, at);
                 Vector3 size = vertical
                     ? new Vector3(WallThickness, windowH, pillarLen)
                     : new Vector3(pillarLen, windowH, WallThickness);
