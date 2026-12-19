@@ -65,6 +65,9 @@ namespace Alibi.Unity
                     Title = "Gjithmonë para syve",
                     Body = "Këtu shkruan ku dhe kur ndodhi krimi. Nuk zhduket gjatë lojës.",
                     Targets = new[] { "hud_crime_pill", "hud_title_chip" },
+                    // Shtegu te Drita ndizet qe ne hapin e pare brenda viles. NoDim: korniza e arte
+                    // mbetet mbi objektivin, por ekrani nuk erresohet, qe pikat te duken qarte.
+                    Path = "suspect_D", NoDim = true,
                     Gate = Gate.Info
                 },
                 /* 7 */ new Step
@@ -72,6 +75,7 @@ namespace Alibi.Unity
                     Title = "Pyetjet që të mbeten",
                     Body = "Çdo vijë e artë është një pyetje. Kur mbarojnë, duhet të akuzosh.",
                     Targets = new[] { "topbar_budget", "topbar_pips" },
+                    Path = "suspect_D", NoDim = true,
                     Gate = Gate.Info
                 },
                 /* 8 */ new Step
@@ -79,7 +83,7 @@ namespace Alibi.Unity
                     Title = "Ec nëpër vilë",
                     Body = "W ec përpara, S prapa. A dhe D të kthejnë. Provo tani.",
                     Keys = new[] { "W", "A", "S", "D" },
-                    NoDim = true,
+                    Path = "suspect_D", NoDim = true,
                     Gate = Gate.Move,
                     Done = "Bukur.", Hold = 0.6f
                 },
@@ -88,6 +92,7 @@ namespace Alibi.Unity
                     Title = "Harta e vogël",
                     Body = "Pika e artë je ti. HO është Holli, SA Salloni, KU Kuzhina, DN Dhoma e ngrënies, BI Biblioteka.",
                     Targets = new[] { "hud_minimap" },
+                    Path = "suspect_D", MiniRoom = "HO", NoDim = true,
                     Gate = Gate.Info
                 },
                 /* 10 */ new Step
@@ -95,6 +100,7 @@ namespace Alibi.Unity
                     Title = "Pamjet",
                     Body = "Pamje e tretë të shfaq nga pas. Pamje nga lart e tregon vilën si hartë. Provo njërën.",
                     Targets = new[] { "cam_controls" },
+                    Path = "suspect_D", NoDim = true,
                     Action = "camera_switched",
                     Done = "Mund ta ndërrosh kurdo. Ecja punon në çdo pamje.", Hold = 1.5f
                 },
