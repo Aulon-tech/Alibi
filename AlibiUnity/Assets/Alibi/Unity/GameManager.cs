@@ -54,6 +54,7 @@ namespace Alibi.Unity
         int nearSuspect = -1;
         float proximityTimer;
         Transform playerBody;
+        ResidentFigure[] residentCache; // mbushet nje here per vile, jo cdo frame
 
         // --- minimap ---
         RectTransform minimapHost;
@@ -102,6 +103,7 @@ namespace Alibi.Unity
         void BuildWorld()
         {
             villa = MapBuilder.Build(transform, caseDef);
+            residentCache = null;
             if (caseDef.HasForensics)
             {
                 ObjectInteraction.BuildProps(villa);
@@ -617,27 +619,43 @@ namespace Alibi.Unity
             float bestDist = ProximityRange;
             int best = -1;
             const float NameLabelRange = 6f; // show name labels within 6 units
+            const float SameFloor = 2.6f;    // njesoj si te ObjectInteraction dhe ResidentFigure
+            float feetY = playerPos.y - rig.EyeHeight;
 
-            // Check ResidentFigure objects
-            var residents = FindObjectsByType<ResidentFigure>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
-            foreach (var res in residents)
+            // Lista e banoreve nuk ndryshon brenda nje vile: mblidhet nje here, jo cdo frame.
+            if (residentCache == null && villa != null)
+                residentCache = villa.GetComponentsInChildren<ResidentFigure>(true);
+
+            if (residentCache != null)
             {
-                if (res == null || !res.gameObject.activeInHierarchy) continue;
-                if (res.Visual != null && !res.Visual.activeSelf) continue;
-                float dist = Vector3.Distance(playerPos, res.transform.position);
-
-                // Show/hide name label based on proximity
-                if (res.NameLabel != null)
+                foreach (var res in residentCache)
                 {
-                    bool showName = dist < NameLabelRange;
-                    if (res.NameLabel.activeSelf != showName)
-                        res.NameLabel.SetActive(showName);
-                }
+                    if (res == null || !res.gameObject.activeInHierarchy) continue;
+                    if (res.Visual != null && !res.Visual.activeSelf) continue;
+                    var pos = res.transform.position;
 
-                if (dist < bestDist)
-                {
-                    bestDist = dist;
-                    best = res.Suspect;
+                    // Dikush nje kat me lart nuk eshte "afer", sado i afert te jete ne harte.
+                    if (Mathf.Abs(pos.y - feetY) > SameFloor)
+                    {
+                        if (res.NameLabel != null && res.NameLabel.activeSelf) res.NameLabel.SetActive(false);
+                        continue;
+                    }
+
+                    float dist = Vector3.Distance(playerPos, pos);
+
+                    // Show/hide name label based on proximity
+                    if (res.NameLabel != null)
+                    {
+                        bool showName = dist < NameLabelRange;
+                        if (res.NameLabel.activeSelf != showName)
+                            res.NameLabel.SetActive(showName);
+                    }
+
+                    if (dist < bestDist)
+                    {
+                        bestDist = dist;
+                        best = res.Suspect;
+                    }
                 }
             }
 
@@ -679,6 +697,17 @@ namespace Alibi.Unity
             // Prompt removed — player uses E to interact without floating text
         }
 
+        // Figura 3D e nje te dyshuari, ose null nese nuk eshte ne skene.
+        SuspectFigure FigureOf(int suspect)
+        {
+            if (residentCache == null && villa != null)
+                residentCache = villa.GetComponentsInChildren<ResidentFigure>(true);
+            if (residentCache == null) return null;
+            foreach (var res in residentCache)
+                if (res != null && res.Suspect == suspect) return res.Figure;
+            return null;
+        }
+
         void InteractWithSuspect(int s)
         {
             if (Session.IsOver) return;
@@ -687,6 +716,13 @@ namespace Alibi.Unity
             if (Draft.Other == s) Draft.Other = -1;
             tab = 0;
             ToggleRight(true);
+            // Pershendetja: i dyshuari kthehet nga lojtari dhe flet pak kur hapet biseda.
+            var fig = FigureOf(s);
+            if (fig != null)
+            {
+                if (rig != null && rig.Mode != CameraMode.Overview) fig.LookAtPlayer(rig.FpPosition);
+                fig.Talk(1.2f);
+            }
             FTUEController.NotifyAction("interrogation_opened:" + caseDef.Suspects[s].Id);
         }
 
@@ -696,6 +732,8 @@ namespace Alibi.Unity
             deductionPanel.gameObject.SetActive(showDeduction);
             if (showDeduction)
             {
+                // Paneli i djathte e mbulon tabelen, prandaj mbyllet kur hapet tabela.
+                if (showRight) ToggleRight(false);
                 board.Refresh(currentTime, Truth);
             }
             FTUEController.NotifyAction(showDeduction ? "deduction_opened" : "deduction_closed");
@@ -1279,9 +1317,14 @@ namespace Alibi.Unity
             }
             LastOutcome = outcome;
             if (sound != null) sound.Question(outcome); // zëri i pyetjes + kontradiktë / i vërtetuar
-            // I dyshuari që u pyet flet për pak çaste (SuspectFigure.Talk).
+            // I dyshuari që u pyet përgjigjet: flet sa e gjatë është përgjigjja, tund kokën për Po / Jo
+            // dhe kthehet nga detektivi (ose nga kamera në pamjen nga lart).
+            string answer = outcome.Statement != null ? outcome.Statement.Text : null;
+            Vector3? face = null;
+            if (rig != null && rig.Mode != CameraMode.Overview) face = rig.FpPosition;
+            else if (Camera.main != null) face = Camera.main.transform.position;
             foreach (var res in villa.GetComponentsInChildren<ResidentFigure>())
-                if (res.Suspect == asked.Suspect && res.Figure != null) res.Figure.Talk(2.5f);
+                if (res.Suspect == asked.Suspect && res.Figure != null) res.Figure.Answer(answer, face);
             var step = CurrentTutorialStep;
             if (step != null && step.Fill != null && step.Fill.Key == asked.Key) TutorialIndex++;
             if (asked.Time >= 0) currentTime = asked.Time;

@@ -1266,6 +1266,12 @@ namespace Alibi.Unity
 
         public const float LabelLift = 0.12f; // metra mbi HeadTop
 
+        // Sa larg kthehet figura nga lojtari. Dalja eshte me e gjere se hyrja (histereze),
+        // qe figura te mos dridhet kur lojtari ecen mbi vete kufirin.
+        const float FaceEnter = 6f;
+        const float FaceExit = 7f;
+        const float SameFloor = 2.6f; // njesoj si te ObjectInteraction
+
         CameraRig rig;
         bool facingPlayer;
 
@@ -1285,21 +1291,23 @@ namespace Alibi.Unity
             if (Figure != null && NameLabel != null)
                 NameLabel.transform.position = Figure.HeadTop.position + Vector3.up * LabelLift;
 
-            // GameManager e shfaq emrin kur lojtari është afër: atëherë figura kthehet nga ai.
-            bool near = show && NameLabel != null && NameLabel.activeSelf;
+            // Figura kthehet nga lojtari sipas distances se vet, jo sipas etiketes se emrit.
             if (Figure != null)
             {
-                if (near)
+                if (rig == null) rig = Finder.First<CameraRig>();
+                bool near = false;
+                if (show && rig != null && rig.Mode != CameraMode.Overview)
                 {
-                    if (rig == null) rig = Finder.First<CameraRig>();
-                    if (rig != null && rig.Mode != CameraMode.Overview) Figure.LookAt(rig.FpPosition);
-                    facingPlayer = true;
+                    Vector3 eye = rig.FpPosition;
+                    Vector3 me = Figure.transform.position;
+                    float dx = me.x - eye.x, dz = me.z - eye.z;
+                    float limit = facingPlayer ? FaceExit : FaceEnter;
+                    near = Mathf.Abs(me.y - (eye.y - rig.EyeHeight)) < SameFloor
+                        && dx * dx + dz * dz < limit * limit;
+                    if (near) Figure.LookAtPlayer(eye);
                 }
-                else if (facingPlayer)
-                {
-                    Figure.ClearLook();
-                    facingPlayer = false;
-                }
+                if (!near && facingPlayer) Figure.ClearLook();
+                facingPlayer = near;
             }
 
             // Billboard: make name label always face the camera
