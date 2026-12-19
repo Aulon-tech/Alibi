@@ -150,6 +150,9 @@ namespace Alibi.Unity
             finished = true;
             AlibiFlow.MarkStorySeen(beat.Id);
             RenderSettings.fog = false;
+
+            // Pas kinematikes hyhet drejt ne karte. Pa slides teksti ne mes:
+            // «si luhet» e jep FTUEController brenda Kartes 1, hap pas hapi.
             if (beat.NextCard >= 1 && beat.NextCard <= AlibiFlow.LastCard) AlibiFlow.StartCase(LevelCards.Card(beat.NextCard));
             else AlibiFlow.ToMenu(StoryData.FinaleComingNote);
         }

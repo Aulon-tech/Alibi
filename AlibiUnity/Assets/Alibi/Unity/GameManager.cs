@@ -1486,19 +1486,8 @@ namespace Alibi.Unity
                 FTUEController.StartCard1(this);
                 return;
             }
-            if (IntroVideo.ShouldShow() && caseDef.CardNumber <= 1)
-            {
-                var iv = gameObject.AddComponent<IntroVideo>();
-                iv.Play(canvas.transform, caseDef, () =>
-                {
-                    if (iv != null) Destroy(iv);
-                    ShowOverlay(1);
-                });
-            }
-            else
-            {
-                ShowOverlay(1);
-            }
+            // Pa slides teksti: hapet drejt brief-i i rastit.
+            ShowOverlay(1);
         }
 
         void ShowHowTo()
