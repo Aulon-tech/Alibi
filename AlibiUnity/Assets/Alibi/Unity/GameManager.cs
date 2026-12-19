@@ -44,7 +44,7 @@ namespace Alibi.Unity
         int tab;
         bool tutorialVisible;
         bool runTutorial;          // tutoriali interaktiv i Kartes 1 (FTUEController)
-        int overlayKind;           // 1 = permbledhja, 2 = akuza, 3 = rregullat
+        int overlayKind;           // 1 = permbledhja, 2 = akuza, 3 = rregullat, 4 = fundi, 5 = dosja e rastit
         int lastRemaining = -1;    // per ndezjen e kuqe te vijave te buxhetit
         string lastRoomId;
 
@@ -815,6 +815,17 @@ namespace Alibi.Unity
             var t2 = UI.LabelAt(barHost, sub, Theme.Mono, 11, Theme.Muted, 118, 28, 320, 16);
             t2.horizontalOverflow = HorizontalWrapMode.Overflow;
 
+            // «Shiko rastin»: gjithmonë i dukshëm, në ngjyrë ari pranë emrit të rastit. Hap dosjen
+            // (kush vdiq, ku, kur, çfarë tha familja). Pulson derisa lojtari bën pyetjen e parë.
+            float titleW = Mathf.Min(320f, Mathf.Max(UI.TextWidth(title, Theme.SansSemi, 14), UI.TextWidth(sub, Theme.Mono, 11)));
+            const string caseLabel = "Shiko rastin";
+            float caseW = UI.TextWidth(caseLabel, Theme.SansSemi, 15) + 40;
+            var caseBtn = UI.Button(barHost, caseLabel, BtnStyle.Primary, ShowCaseFile, 15, 8);
+            UI.Place(caseBtn.Rect, 118 + titleW + 18, 6, caseW, 40);
+            FTUEController.Register("topbar_case", caseBtn.Rect);
+            if (!Session.IsOver && Session.Statements.Count == 0 && caseBtn.Rect.GetComponent<AttentionPulse>() == null)
+                caseBtn.Rect.gameObject.AddComponent<AttentionPulse>();
+
             // Right side: buttons + budget
             float r = 16;
             var exit = UI.Button(barHost, Session.IsOver ? "Menyja" : "Dil", BtnStyle.Ghost, ExitToMenu, 13, 8);
@@ -1452,6 +1463,13 @@ namespace Alibi.Unity
             else if (kind == 2) panels.Accusation(shade);
             else if (kind == 3) Panels.HowTo(shade, CloseOverlay);
             else if (kind == 4) panels.EndScreen(shade);
+            else if (kind == 5) CaseFile.Build(shade, caseDef, CloseOverlay);
+        }
+
+        // Butoni «Shiko rastin» në shiritin e sipërm.
+        public void ShowCaseFile()
+        {
+            ShowOverlay(5);
         }
 
         public void CloseOverlay()
