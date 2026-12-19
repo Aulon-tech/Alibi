@@ -39,27 +39,27 @@ namespace Alibi.Unity
             TryFirstRunFlow();
         }
 
+        // A duhet te niset rrjedha e heres se pare: intro → si luhet → Karta 1.
+        // Kjo kontrollohet ne dy vende, prandaj rri ne nje metode te vetme:
+        // Build() nuk guxon ta nise tutorialin e menyse kur kjo rrjedhe merr komanden,
+        // perndryshe te dyja dalin njekohesisht mbi ekran.
+        bool FirstRunPending()
+        {
+            return !AlibiFlow.StorySeen(StoryData.IntroId)  // kinematika nuk eshte pare ende
+                && !FTUEController.TutorialDone             // tutoriali nuk eshte bere
+                && AlibiFlow.NextCard() == 1;               // pa progres — lojtar i ri
+        }
+
         // Hera e pare qe hapet loja: intro → si luhet → Karta 1, pa e prekur menyne.
         // Perdoren flamujt qe ekzistojne (alibi_intro_seen + FTUEController.TutorialDone),
         // keshtu qe lojtari i vjeter e sheh menyne si gjithmone.
         void TryFirstRunFlow()
         {
-            if (!IntroVideo.ShouldShow()) return;          // introja eshte pare njehere
-            if (FTUEController.TutorialDone) return;       // tutoriali eshte bere
-            if (AlibiFlow.NextCard() != 1) return;         // ka progres — jo lojtar i ri
+            if (!FirstRunPending()) return;
 
-            var go = new GameObject("_FirstRunIntro");
-            go.transform.SetParent(_canvas.transform, false);
-            var intro = go.AddComponent<IntroVideo>();
-            intro.Play(_canvas.transform, LevelCards.Card(1), () =>
-            {
-                // Shenohet si e pare qe GameManager.ShowBrief te mos e perserise.
-                IntroVideo.MarkSeen();
-                // StartCard(1) luan rrefimin e Kartes 1 dhe pastaj e nis loje;
-                // FTUEController.ShouldRun kthen true sepse TutorialDone eshte false,
-                // keshtu qe tutoriali «si luhet» nis vete brenda Kartes 1.
-                StartCard(1);
-            });
+            // Kinematika e vertete: makina, detektivi dhe vila (CinematicController).
+            //    Kur mbaron, ajo e hap «Si luhet» dhe pastaj Karten 1 — shih Finish() aty.
+            AlibiFlow.PlayStory(StoryData.Intro());
         }
 
         void Update()
@@ -393,7 +393,10 @@ namespace Alibi.Unity
                 BuildButton(left, labels[i], y, h, i);
             }
             // Tutoriali i Kartes 1, hapi 1: lojtari i ri shtyp «Vazhdo».
-            if (!FTUEController.TutorialDone && AlibiFlow.NextCard() == 1) FTUEController.StartMenu();
+            // Jo kur niset rrjedha e heres se pare — atje introja e merr ekranin
+            // dhe tutoriali nis vete brenda Kartes 1, pasi te mbaroje rrefimi.
+            if (!FirstRunPending() && !FTUEController.TutorialDone && AlibiFlow.NextCard() == 1)
+                FTUEController.StartMenu();
         }
 
         // ── Nje buton i vetem: sfond me gradient, kornize ari, qoshe te zbukuruara ──
@@ -839,20 +842,7 @@ namespace Alibi.Unity
                 return;
             }
 
-            // Trego tutorialin per cdo karte >= 2 (cdo here, deri ne versionin final)
-            // TODO: ri-aktivizo check-in "nuk eshte pare ende" kur versioni final
-            if (card >= 2)
-            {
-                var tutGo = new GameObject("_CardTutorial");
-                tutGo.transform.SetParent(_canvas.transform, false);
-                var tut = tutGo.AddComponent<TutorialSystem>();
-                tut.Show(_canvas.transform, card, () =>
-                {
-                    AlibiFlow.StartCase(LevelCards.Card(card));
-                });
-                return;
-            }
-
+            // Pa slides teksti para kartes — hyhet drejt ne loje.
             AlibiFlow.StartCase(LevelCards.Card(card));
         }
 
@@ -883,15 +873,6 @@ namespace Alibi.Unity
         {
             FTUEController.ReplayRequested = true;
             AlibiFlow.StartCase(LevelCards.Card(1));
-        }
-
-        void ShowIntro()
-        {
-            // "Si luhet" — hap tutorialin interaktiv (tutorial i plote, card=0)
-            var tutGo = new GameObject("_Tutorial");
-            tutGo.transform.SetParent(_canvas.transform, false);
-            var tut = tutGo.AddComponent<TutorialSystem>();
-            tut.Show(_canvas.transform, 0, () => { });
         }
 
         void ShowProfile()
