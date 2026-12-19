@@ -70,13 +70,30 @@ namespace Alibi.Unity
             return RoomTop(l) - l.Y;
         }
 
-        // Shkallët kryesore në SH: nga përdhesa (z0 + StairStart) deri te kati i parë (z0 + StairEnd).
+        // Shkallët kryesore në SH, në metra nga qoshja (X0, Z0) e kthinës. Një vend i vetëm për gjeometrinë,
+        // që hapat, sheshpushimi, parmakët dhe zbukurimet të mbeten të përputhura.
+        //   Gjerësia 0.5 e kthinës (ishte 0.6): korridor 3.0 m në secilën anë dhe sheshpushim 3.0 m lart.
+        //   Hapi i parë te 2.45 m (ishte 1.5): ~2.2 m para shkallëve deri te muri jugor dhe dera e bodrumit.
+        //   Gjatësia 0.615 e thellësisë (ishte 0.7): prapa shkallëve mbeten ~2.4 m si më parë.
         public const int StairSteps = 14;
-        public const float StairStart = 1.2f;
+        public const float StairWidthFactor = 0.5f;
+        public const float StairFirstStep = 2.45f;   // qendra e hapit të parë
+        public const float StairRunFactor = 0.615f;
+
+        public static float StairWidth(RoomLayout sh) { return sh.Width * StairWidthFactor; }
+        public static float StairStepDepth(RoomLayout sh) { return sh.Depth * StairRunFactor / StairSteps; }
+        // Skaji i përparmë i hapit të parë.
+        public static float StairStart(RoomLayout sh) { return StairFirstStep - StairStepDepth(sh) * 0.5f; }
+        // Skaji i pasmë i hapit të fundit.
         public static float StairEnd(RoomLayout sh)
         {
-            float stepDepth = sh.Depth * 0.7f / StairSteps;
-            return 1.5f + (StairSteps - 1) * stepDepth + stepDepth * 0.5f;
+            float stepDepth = StairStepDepth(sh);
+            return StairFirstStep + (StairSteps - 1) * stepDepth + stepDepth * 0.5f;
+        }
+        // Lartësia e shkallëve (mbi dyshemenë e kthinës) përballë pikës z (metra nga Z0).
+        public static float StairHeightAt(RoomLayout sh, float z)
+        {
+            return Mathf.Clamp01((z - StairFirstStep) / (sh.Depth * StairRunFactor)) * UpperFloor;
         }
 
         // Shkallët e bodrumit: zbresin nga dera SH–BO (z = Z1 e bodrumit) drejt jugut.
@@ -260,47 +277,39 @@ namespace Alibi.Unity
                     // Sheshpushimi dhe hapat ndertohen me poshte ne kete bllok. Nuk thirret
                     // BuildStairLanding: do te mbivendosej mbi to dhe do te krijonte z-fighting.
                     int numSteps = StairSteps;
-                    // Me gjera se me pare (0.6) qe te duken si shkalle kryesore vile,
-                    // por duke lene ende kalim ne te dy anet (1.8 m secila ane).
-                    float stairWidth = l.Width * 0.7f;
-                    float stepDepth = l.Depth * 0.7f / numSteps;
+                    float stairWidth = StairWidth(l);
+                    float stepDepth = StairStepDepth(l);
                     float stepRise = UpperFloor / numSteps;
                     float sx0 = l.Center.x - stairWidth * 0.5f;
                     float sx1 = l.Center.x + stairWidth * 0.5f;
                     for (int s = 0; s < numSteps; s++)
                     {
                         float xPos = l.Center.x;
-                        float zPos = l.Z0 + 1.5f + s * stepDepth;
+                        float zPos = l.Z0 + StairFirstStep + s * stepDepth;
                         float yPos = s * stepRise + stepRise * 0.5f;
                         // Thellesia pak me e madhe se hapi: hapat mbulohen me njeri-tjetrin dhe
                         // nuk mbetet e çare ku lojtari bie nje kat poshte per nje frame.
                         Box(roomGo.transform, "Step" + s,
                             new Vector3(xPos, yPos, zPos),
                             new Vector3(stairWidth, stepRise, stepDepth * 1.06f), stepMat, true);
-                        // Buza e hapit: nje vije e lehte qe i jep thellesi secilit hap.
-                        Box(roomGo.transform, "StepNose" + s,
-                            new Vector3(xPos, (s + 1) * stepRise - 0.02f, zPos - stepDepth * 0.5f),
-                            new Vector3(stairWidth + 0.06f, 0.045f, 0.07f), capMat);
-                    }
 
-                    // Platforma ne fund: nje shkalle e gjere para hapit te pare, qe tregon
-                    // qarte ku nisin shkallet. Nuk eshte me larte se StepUp, pra kalohet lirshem.
-                    // Nis nga 0.6 m, qe kalimi para deres SH–BO (ne murin jugor) te mbetet i lire.
-                    float footZ0 = l.Z0 + 0.6f, footZ1 = l.Z0 + 1.5f - stepDepth * 0.5f;
-                    if (footZ1 - footZ0 > 0.2f)
-                    {
-                        Box(roomGo.transform, "StairFoot",
-                            new Vector3(l.Center.x, 0.06f, (footZ0 + footZ1) * 0.5f),
-                            new Vector3(stairWidth + 0.6f, 0.12f, footZ1 - footZ0), stepMat, true);
-                        Box(roomGo.transform, "StairFootNose",
-                            new Vector3(l.Center.x, 0.10f, footZ0),
-                            new Vector3(stairWidth + 0.66f, 0.05f, 0.08f), capMat);
+                        // Mbështetje e padukshme nga dyshemeja deri nën hap: hapat qëndronin në ajër dhe
+                        // lojtari futej nën shkallë nga veriu e ngecte mes tyre.
+                        float under = yPos - stepRise * 0.5f;
+                        if (under > 0.05f)
+                        {
+                            // Emri nuk fillon me «Step»: CameraRig i njeh hapat e shkallëve sipas emrit.
+                            var support = Box(roomGo.transform, "StairSupport" + s,
+                                new Vector3(xPos, under * 0.5f, zPos),
+                                new Vector3(stairWidth, under, stepDepth * 1.06f), stepMat, true);
+                            support.GetComponent<Renderer>().enabled = false;
+                        }
                     }
 
                     // Sheshpushimi lart: lidh majen e shkalleve me deren e Korridorit ne murin perendimor.
                     // Pa te, maja e shkalleve del mbi boshllek dhe kati i siperm nuk arrihet.
                     // Fillon pak para skajit te hapit te fundit, qe te mos mbetet vrime ne mes.
-                    float topZ = l.Z0 + 1.5f + (numSteps - 1) * stepDepth + stepDepth * 0.3f;
+                    float topZ = l.Z0 + StairFirstStep + (numSteps - 1) * stepDepth + stepDepth * 0.3f;
                     if (l.Z1 - topZ > 0.2f)
                     {
                         Box(roomGo.transform, "LandingN",
@@ -314,23 +323,18 @@ namespace Alibi.Unity
                             new Vector3(l.X0 + westW * 0.5f, UpperFloor - 0.1f, l.Center.z),
                             new Vector3(westW, 0.2f, l.Depth), stepMat, true);
                     }
-                    // Parmaket e pjerret ne te dy anet: shtylla nisese, balustra dhe doreze
-                    // qe ndjek pjerresine e hapave. Me pare ishte nje slab horizontal pezull.
-                    float railZ0 = l.Z0 + StairStart, railZ1 = l.Z0 + StairEnd(l);
-                    StairRailing(roomGo.transform, "RailL",
-                        new Vector3(sx0 - 0.12f, stepRise, railZ0),
-                        new Vector3(sx0 - 0.12f, UpperFloor, railZ1), capMat);
-                    StairRailing(roomGo.transform, "RailR",
-                        new Vector3(sx1 + 0.12f, stepRise, railZ0),
-                        new Vector3(sx1 + 0.12f, UpperFloor, railZ1), capMat);
-                    // Parmak pergjate buzes se kalimit perendimor (drejt deres SH–KO), qe lojtari
-                    // te mos bjere ne boshllek. Mbaron te maja e shkalleve, ku eshte hyrja.
-                    if (l.Center.x - stairWidth * 0.5f - l.X0 > 0.5f)
-                    {
-                        StairRailing(roomGo.transform, "WalkwayRail",
-                            new Vector3(sx0 - 0.35f, UpperFloor, l.Z0 + 0.3f),
-                            new Vector3(sx0 - 0.35f, UpperFloor, railZ1 - 0.1f), capMat);
-                    }
+                    // Stair railing (simple box railing on each side)
+                    float railH = 0.9f;
+                    float railW = 0.06f;
+                    float railLen = numSteps * stepDepth;
+                    float railCenterZ = l.Z0 + StairFirstStep + railLen * 0.5f;
+                    float railCenterY = UpperFloor * 0.5f + railH * 0.5f;
+                    Box(roomGo.transform, "RailL",
+                        new Vector3(l.Center.x - stairWidth * 0.5f - railW, railCenterY, railCenterZ),
+                        new Vector3(railW, railH, railLen), capMat);
+                    Box(roomGo.transform, "RailR",
+                        new Vector3(l.Center.x + stairWidth * 0.5f + railW, railCenterY, railCenterZ),
+                        new Vector3(railW, railH, railLen), capMat);
                 }
 
                 view.Rooms[i] = rv;
@@ -912,9 +916,9 @@ namespace Alibi.Unity
         static void BuildStairLanding(Transform parent, RoomView rv, Material floorMat, Material railMat)
         {
             var l = rv.Layout;
-            float stairX0 = l.Center.x - l.Width * 0.3f;
-            float stairX1 = l.Center.x + l.Width * 0.3f;
-            float zLow = l.Z0 + StairStart;
+            float stairX0 = l.Center.x - StairWidth(l) * 0.5f;
+            float stairX1 = l.Center.x + StairWidth(l) * 0.5f;
+            float zLow = l.Z0 + StairStart(l);
             float zHigh = l.Z0 + StairEnd(l);
             float top = UpperFloor;
             float walkZ0 = l.Z0 + 0.85f * Scale; // pak para derës SH–KO (z0 + 1·Scale)
