@@ -103,8 +103,10 @@ namespace Alibi.Unity
                 /* 11 */ new Step
                 {
                     Title = "Dikush është këtu",
-                    Body = "Kjo është Drita, sekretarja. Afrohu tek ajo.",
-                    World = "suspect_D", MiniRoom = "HO", NoDim = true,
+                    Body = "Kjo është Drita, sekretarja. Ndiq pikat e arta në dysheme deri tek ajo.",
+                    // Path jep pikat ne dysheme nga lojtari deri te Drita; pa te, lojtari
+                    // nuk e dinte nga t'ia mbante. Pikat fshihen vetvetiu kur arrin (Arrive).
+                    World = "suspect_D", Path = "suspect_D", MiniRoom = "HO", NoDim = true,
                     Action = "near_suspect:D", Suspect = "D",
                     Already = g => g.TutorialNearSuspect == "D",
                     Done = "Je afër saj.", Hold = 0.6f
@@ -212,7 +214,7 @@ namespace Alibi.Unity
                     Title = "Fol me Artën",
                     Body = "Afrohu dhe shtyp E.",
                     Keys = new[] { "E" },
-                    World = "suspect_A", MiniRoom = "KU", NoDim = true,
+                    World = "suspect_A", Path = "suspect_A", MiniRoom = "KU", NoDim = true,
                     Action = "interrogation_opened:A", Suspect = "A",
                     Already = g => g.TutorialPanelWith("A", true),
                     Hold = 0.6f
@@ -328,7 +330,7 @@ namespace Alibi.Unity
                     Title = "Fol me Blerimin",
                     Body = "Afrohu dhe shtyp E.",
                     Keys = new[] { "E" },
-                    World = "suspect_B", MiniRoom = "DN", NoDim = true,
+                    World = "suspect_B", Path = "suspect_B", MiniRoom = "DN", NoDim = true,
                     Action = "interrogation_opened:B", Suspect = "B",
                     Already = g => g.TutorialPanelWith("B", true),
                     Hold = 0.6f

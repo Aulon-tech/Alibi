@@ -1396,6 +1396,7 @@ namespace Alibi.Unity
             if (kind == 1) panels.Brief(shade);
             else if (kind == 2) panels.Accusation(shade);
             else if (kind == 3) Panels.HowTo(shade, CloseOverlay);
+            else if (kind == 4) panels.EndScreen(shade);
         }
 
         public void CloseOverlay()
@@ -1492,11 +1493,16 @@ namespace Alibi.Unity
             RefreshAll();
             rightScroll.verticalNormalizedPosition = 1f;
             FTUEController.NotifyAction("accused");
-            Panels.Toast(canvas.transform, o.Verdict.Won ? "Rasti u zgjidh." : "LOST: akuza ra. Shiko kufizimin që e përjashtonte.", o.Verdict.Won ? Theme.Gold : Theme.Red, 3.5f);
+            // Ekrani i fundit: fitore ose humbje, me butonat e vazhdimit. Raporti i plotë
+            // është tashmë në panelin e djathtë dhe duket kur mbyllet ky ekran.
+            // Gjatë tutorialit nuk hapet, që hapat e fundit të mos bllokohen.
+            if (!FTUEController.IsRunning) ShowOverlay(4);
+            else Panels.Toast(canvas.transform, o.Verdict.Won ? "Rasti u zgjidh." : "LOST: akuza ra. Shiko kufizimin që e përjashtonte.", o.Verdict.Won ? Theme.Gold : Theme.Red, 3.5f);
         }
 
         public void Restart()
         {
+            CloseOverlay(); // nese ishte hapur ekrani i fundit
             if (sound != null) sound.ResetRound();
             StartSession(true);
             Session.Begin();

@@ -462,6 +462,145 @@ namespace Alibi.Unity
             return "#" + st.Id + " " + C.Suspects[st.Suspect].Def + ": «" + st.Text + "»";
         }
 
+        // Kufizimi që e rrëzoi akuzën: titulli, deklaratat përkatëse dhe shpjegimi.
+        // E përdorin si raporti anësor (Result) ashtu edhe ekrani i fundit (EndScreen).
+        string LossReason(out string title, List<Statement> evidence)
+        {
+            var v = S.Verdict;
+            var sb = new StringBuilder();
+            if (!v.OkRoom)
+            {
+                title = "Akuza është e gabuar: " + string.Join(", ", v.WrongFields.ToArray()) + ".";
+                sb.Append("Krimi ndodhi në ").Append(C.Rooms[C.CrimeRoom].Loc).Append(". Nëse njëra pjesë e akuzës është e gabuar, akuza bie e tëra (R09b).");
+            }
+            else if (v.ExcludedBy != null)
+            {
+                title = "Akuza është e gabuar: " + string.Join(", ", v.WrongFields.ToArray()) + ". Ja kufizimi që e përjashtonte:";
+                if (evidence != null) evidence.AddRange(v.ExcludedBy);
+                if (v.ExcludedBy.Count == 0) sb.Append("Grafi i lëvizjes e bënte të pamundur këtë kombinim. ");
+                string when = C.CrimeTimeKnown ? C.Hours[C.CrimeTime] : C.Hours[S.AccusedTime];
+                sb.Append("Me këto deklarata, ").Append(C.Suspects[S.AccusedPerson].Def).Append(" nuk mund të ishte në ").Append(C.Rooms[C.CrimeRoom].Loc).Append(" në ").Append(when).Append(".");
+            }
+            else if (!v.OkTime && C.CrimeTimeKnown)
+            {
+                title = "Akuza është e gabuar: ora.";
+                sb.Append("Ora e krimit dihej nga dosja: ").Append(C.Hours[C.CrimeTime]).Append(".");
+            }
+            else if (v.OkPerson && v.OkTime && !v.Proven)
+            {
+                title = "Personi ishte i saktë, por akuza nuk ishte e provuar.";
+                var others = new List<string>();
+                for (int i = 0; i < v.Eval.ViableK.Count; i++)
+                {
+                    int k = v.Eval.ViableK[i];
+                    string label = C.Suspects[k].Def + (C.CrimeTimeKnown ? "" : " (" + C.Hours[v.Eval.ViableTau[i]] + ")");
+                    if (!others.Contains(label) && !(k == C.Culprit && v.Eval.ViableTau[i] == C.CrimeTime)) others.Add(label);
+                }
+                sb.Append("Zgjidhësi gjente ende shpjegime të tjera: ").Append(QuestionEngine.JoinNames(others)).Append(". Alibi nuk fitohet me hamendje.");
+            }
+            else
+            {
+                title = "Akuza është e gabuar: " + string.Join(", ", v.WrongFields.ToArray()) + ".";
+                var cands = new List<string>();
+                for (int k = 0; k < C.N; k++) if (v.Eval.Candidate[k]) cands.Add(C.Suspects[k].Def);
+                sb.Append("Asnjë kufizim nuk e provonte këtë akuzë. Kandidatët që mbeteshin: ").Append(QuestionEngine.JoinNames(cands)).Append(".");
+            }
+            return sb.ToString();
+        }
+
+        // Zgjidhja e vërtetë në një rresht: fajtori, dhoma dhe ora e krimit.
+        string SolutionLine()
+        {
+            return C.Suspects[C.Culprit].Name + " · " + C.Rooms[C.CrimeRoom].Name + " · " + C.Hours[C.CrimeTime];
+        }
+
+        // Ekrani i fundit pas akuzës: fitore ose humbje, me butonat e vazhdimit.
+        // Raporti i plotë mbetet në panelin e djathtë (Result) dhe hapet me «Shiko raportin».
+        public void EndScreen(Transform overlay)
+        {
+            var v = S.Verdict;
+            if (v == null) return;
+            bool won = v.Won;
+            var card = Panels.ParchmentCard(overlay, "EndScreen");
+            var root = card.transform;
+            float w = 760, pad = 36, iw = w - pad * 2, iy = 32;
+
+            Panels.Stamp(root, won ? "RASTI U ZGJIDH" : "AKUZA RA", won ? Theme.Hex("#7A5A1C") : Theme.Hex("#A3352C"), pad, iy);
+            iy += 60;
+            UI.LabelAt(root, won ? "Rasti u zgjidh!" : "Akuza nuk qëndroi", Theme.Serif, 42, Theme.ParchInk, pad, iy, iw, 52);
+            iy += 60;
+
+            // Përgjigjja e saktë — te fitorja si konfirmim, te humbja si zgjidhja e vërtetë.
+            UI.LabelAt(root, won ? "PËRGJIGJJA E SAKTË" : "ZGJIDHJA E VËRTETË", Theme.Mono, 12, Theme.ParchMuted, pad, iy, iw, 16);
+            iy += 20;
+            UI.LabelAt(root, SolutionLine(), Theme.Serif, 32, Theme.ParchInk, pad, iy, iw, 40);
+            iy += 48;
+
+            if (won)
+            {
+                Panels.Stars(root, S.Stars, pad, iy, Theme.Hex("#A37B22"), new Color(0.16f, 0.13f, 0.09f, 0.18f));
+                UI.LabelAt(root, S.Stars + (S.Stars == 1 ? " yll" : " yje"), Theme.SansBold, 17, Theme.ParchInk, pad + 118, iy + 6, 140, 24);
+                UI.LabelAt(root, "Pyetje të përdorura: <b>" + S.Spent + "</b>   ·   Par: <b>" + C.Par + "</b>", Theme.Sans, 16, Theme.ParchInk, pad, iy + 7, iw, 22, TextAnchor.UpperRight);
+                iy += 44;
+            }
+            else
+            {
+                // Kufizimi që e përjashtonte akuzën.
+                var evidence = new List<Statement>();
+                string title;
+                string body = LossReason(out title, evidence);
+                var box = UI.Panel(root, "Reason", new Color(0.64f, 0.21f, 0.17f, 0.1f), 8, false);
+                UI.Border(box.transform, new Color(0.64f, 0.21f, 0.17f, 0.5f), 8);
+                float by = 10;
+                by += Panels.Paragraph(box.transform, title, Theme.SansBold, 15, Theme.Hex("#8E2C24"), 12, by, iw - 24) + 4;
+                foreach (var st in evidence)
+                {
+                    by += Panels.Paragraph(box.transform, StatementLine(st), Theme.Sans, 14, Theme.ParchInk, 12, by, iw - 24);
+                    by += Panels.Paragraph(box.transform, st.Formal, Theme.Mono, 13, Theme.Hex("#7A5A22"), 12, by, iw - 24) + 4;
+                }
+                by += Panels.Paragraph(box.transform, body, Theme.Sans, 14, Theme.ParchInk, 12, by, iw - 24);
+                float bh = by + 12;
+                UI.Place(box.rectTransform, pad, iy, iw, bh);
+                iy += bh + 10;
+                UI.LabelAt(root, "Pyetje të përdorura: <b>" + S.Spent + "</b>   ·   Par: <b>" + C.Par + "</b>", Theme.Sans, 16, Theme.ParchInk, pad, iy, iw, 22);
+                iy += 28;
+            }
+
+            iy += Panels.Paragraph(root, won
+                ? "Pozicionet e vërteta janë tani në vilë. Mbylle këtë ekran për të parë raportin e plotë me zinxhirin e kufizimeve."
+                : "Mbylle këtë ekran për të parë raportin e plotë: zinxhiri i deklaratave dhe pozicionet e vërteta janë në panelin e djathtë.",
+                Theme.Sans, 14, Theme.ParchMuted, pad, iy, iw) + 18;
+
+            // Butonat: te fitorja niveli tjetër është i pari; te humbja «Provo përsëri».
+            float bx = pad, bw = 226, bgap = 12, bh2 = 50;
+            if (won)
+            {
+                string nextLabel = C.CardNumber > 0 && StoryData.AfterCard(C.CardNumber) != null
+                    ? "Vazhdo historinë ›"
+                    : C.CardNumber > 0 && C.CardNumber < AlibiFlow.LastCard
+                        ? "Niveli tjetër ›"
+                        : "Menyja kryesore";
+                var next = UI.Button(root, nextLabel, BtnStyle.Parchment, gm.AfterResult, 17, 10);
+                UI.Place(next.Rect, bx, iy, bw, bh2);
+                bx += bw + bgap;
+                FTUEController.Register("end_next", next.Rect);
+            }
+            var retry = UI.Button(root, "Provo përsëri", won ? BtnStyle.ParchmentGhost : BtnStyle.Parchment, gm.Restart, 17, 10);
+            UI.Place(retry.Rect, bx, iy, won ? 170 : bw, bh2);
+            bx += (won ? 170 : bw) + bgap;
+            FTUEController.Register("end_retry", retry.Rect);
+            var menu = UI.Button(root, "Menyja kryesore", BtnStyle.ParchmentGhost, gm.ExitToMenu, 17, 10);
+            UI.Place(menu.Rect, bx, iy, 196, bh2);
+            iy += bh2 + 12;
+
+            var report = UI.Button(root, "Shiko raportin", BtnStyle.ParchmentGhost, gm.CloseOverlay, 16, 10);
+            UI.Place(report.Rect, pad, iy, 180, 42);
+            FTUEController.Register("end_report", report.Rect);
+            iy += 42 + 28;
+
+            Panels.Center(card.rectTransform, w, iy);
+        }
+
         public float Result(RectTransform content, float y, float w)
         {
             var v = S.Verdict;
@@ -504,46 +643,9 @@ namespace Alibi.Unity
             }
             else
             {
-                var sb = new StringBuilder();
                 var evidence = new List<Statement>();
                 string title;
-                if (!v.OkRoom)
-                {
-                    title = "Akuza është e gabuar: " + string.Join(", ", v.WrongFields.ToArray()) + ".";
-                    sb.Append("Krimi ndodhi në ").Append(C.Rooms[C.CrimeRoom].Loc).Append(". Nëse njëra pjesë e akuzës është e gabuar, akuza bie e tëra (R09b).");
-                }
-                else if (v.ExcludedBy != null)
-                {
-                    title = "Akuza është e gabuar: " + string.Join(", ", v.WrongFields.ToArray()) + ". Ja kufizimi që e përjashtonte:";
-                    evidence.AddRange(v.ExcludedBy);
-                    if (v.ExcludedBy.Count == 0) sb.Append("Grafi i lëvizjes e bënte të pamundur këtë kombinim. ");
-                    string when = C.CrimeTimeKnown ? C.Hours[C.CrimeTime] : C.Hours[S.AccusedTime];
-                    sb.Append("Me këto deklarata, ").Append(C.Suspects[S.AccusedPerson].Def).Append(" nuk mund të ishte në ").Append(C.Rooms[C.CrimeRoom].Loc).Append(" në ").Append(when).Append(".");
-                }
-                else if (!v.OkTime && C.CrimeTimeKnown)
-                {
-                    title = "Akuza është e gabuar: ora.";
-                    sb.Append("Ora e krimit dihej nga dosja: ").Append(C.Hours[C.CrimeTime]).Append(".");
-                }
-                else if (v.OkPerson && v.OkTime && !v.Proven)
-                {
-                    title = "Personi ishte i saktë, por akuza nuk ishte e provuar.";
-                    var others = new List<string>();
-                    for (int i = 0; i < v.Eval.ViableK.Count; i++)
-                    {
-                        int k = v.Eval.ViableK[i];
-                        string label = C.Suspects[k].Def + (C.CrimeTimeKnown ? "" : " (" + C.Hours[v.Eval.ViableTau[i]] + ")");
-                        if (!others.Contains(label) && !(k == C.Culprit && v.Eval.ViableTau[i] == C.CrimeTime)) others.Add(label);
-                    }
-                    sb.Append("Zgjidhësi gjente ende shpjegime të tjera: ").Append(QuestionEngine.JoinNames(others)).Append(". Alibi nuk fitohet me hamendje.");
-                }
-                else
-                {
-                    title = "Akuza është e gabuar: " + string.Join(", ", v.WrongFields.ToArray()) + ".";
-                    var cands = new List<string>();
-                    for (int k = 0; k < C.N; k++) if (v.Eval.Candidate[k]) cands.Add(C.Suspects[k].Def);
-                    sb.Append("Asnjë kufizim nuk e provonte këtë akuzë. Kandidatët që mbeteshin: ").Append(QuestionEngine.JoinNames(cands)).Append(".");
-                }
+                var sb = new StringBuilder(LossReason(out title, evidence));
                 var box = UI.Panel(root, "Reason", new Color(0.64f, 0.21f, 0.17f, 0.1f), 8, false);
                 UI.Border(box.transform, new Color(0.64f, 0.21f, 0.17f, 0.5f), 8);
                 float by = 10;
