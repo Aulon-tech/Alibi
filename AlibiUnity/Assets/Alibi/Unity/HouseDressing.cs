@@ -627,20 +627,39 @@ namespace Alibi.Unity
                 }
             }
 
-            // Karrige: kater kembe, ndenjese e holle dhe shpine me dy shtylla e dy traversa.
+            // Karrige e vertete: kater kembe te holla, ndenjese me jastek pelhure,
+            // dy shtylla anesore, nje kurore e siperme (crest) dhe nje panel i plote
+            // shpine — jo dy shufra horizontale qe e bejne te duket skelet.
             void Chair(float u, float v, float backSide)
             {
-                var wood = M("#5B3F2A");
-                float seatY = 0.22f, seat = 0.26f;
-                Cube("ChairSeat", wood, u, v, seatY - 0.035f, seat, 0.035f, seat);
-                Legs("Chair", wood, u, v, seat, seat, seatY - 0.035f, 0.035f);
+                var wood    = M("#5B3F2A");
+                var seatMat = M("#6E2F37", 0.1f);   // jastek/tapiceri pelhure
+                // Proporcione reale ndaj tavolines (maja e tavolines ~0.32):
+                // ndenjesja nen tavoline, shpina pak mbi te. Kembe e shtylla te holla.
+                float seat = 0.26f, legT = 0.022f, postT = 0.024f;
+                float legTop = 0.17f;               // lartesia e kembeve
+
+                // Kater kembe te holla.
+                Legs("Chair", wood, u, v, seat, seat, legTop, legT);
+                // Ndenjese e holle me jastek siper.
+                Cube("ChairSeat", wood, u, v, legTop, seat, 0.035f, seat);
+                Cube("ChairCushion", seatMat, u, v, legTop + 0.035f, seat - 0.04f, 0.025f, seat - 0.04f, false);
+                float seatTop = legTop + 0.06f;
+
                 if (backSide != 0f)
                 {
-                    float bv = v + backSide * (seat * 0.5f - 0.02f);
-                    Cube("ChairPostL", wood, u - seat * 0.42f, bv, seatY, 0.035f, 0.26f, 0.035f, false);
-                    Cube("ChairPostR", wood, u + seat * 0.42f, bv, seatY, 0.035f, 0.26f, 0.035f, false);
-                    Cube("ChairRailT", wood, u, bv, seatY + 0.22f, seat * 0.84f, 0.04f, 0.03f, false);
-                    Cube("ChairRailM", wood, u, bv, seatY + 0.12f, seat * 0.84f, 0.03f, 0.025f, false);
+                    float bv    = v + backSide * (seat * 0.5f - 0.022f);
+                    float backTop = 0.42f;          // maja e shpines — pak mbi tavoline
+                    float postH = backTop - legTop;
+
+                    // Dy shtylla anesore te holla nga ndenjesja deri lart.
+                    Cube("ChairPostL", wood, u - seat * 0.43f, bv, legTop, postT, postH, postT, false);
+                    Cube("ChairPostR", wood, u + seat * 0.43f, bv, legTop, postT, postH, postT, false);
+                    // Kurora e siperme qe lidh shtyllat.
+                    Cube("ChairCrest", wood, u, bv, backTop - 0.045f, seat * 0.9f, 0.045f, 0.04f, false);
+                    // Panel i plote i shpines.
+                    float panelBottom = seatTop + 0.03f;
+                    Cube("ChairBack", seatMat, u, bv, panelBottom, seat * 0.78f, (backTop - 0.045f) - panelBottom, 0.024f, false);
                 }
             }
 
@@ -864,28 +883,41 @@ namespace Alibi.Unity
                 RoomLight();
             }
 
+            // Ndricim noir: drite kryesore me e ngrohte dhe pak me e ngushte (qoshet
+            // mbeten te erreta), nje pishine e ngrohte e zhvendosur nga qendra per
+            // ndjesi drejtimi si nga nje llambe, dhe nje mbushje shume e ulet e ftohte
+            // qe hijet te mos dalin krejt te zeza. Pa hije te forta — sepse atlasi i
+            // hijeve eshte i kufizuar (shih paralajmerimin ne Console).
             void RoomLight()
             {
-                Color color = new Color(1f, 0.88f, 0.68f);
-                float intensity = 3.5f;
+                Color color = new Color(1f, 0.84f, 0.60f);
+                float intensity = 2.9f;
                 switch (l.Id)
                 {
-                    case "HO": color = new Color(1f, 0.90f, 0.70f); intensity = 3.8f; break;
-                    case "SA": color = new Color(1f, 0.85f, 0.65f); intensity = 3.5f; break;
-                    case "BI": color = new Color(1f, 0.82f, 0.58f); intensity = 3.2f; break;
-                    case "DN": color = new Color(1f, 0.88f, 0.66f); intensity = 3.5f; break;
-                    case "KU": color = new Color(1f, 0.92f, 0.72f); intensity = 3.8f; break;
-                    case "SH": color = new Color(1f, 0.85f, 0.60f); intensity = 3.0f; break;
-                    case "KO": color = new Color(1f, 0.85f, 0.62f); intensity = 3.2f; break;
-                    case "ZY": color = new Color(1f, 0.90f, 0.72f); intensity = 3.5f; break;
-                    case "BO": color = new Color(1f, 0.75f, 0.50f); intensity = 2.5f; break;
+                    case "HO": color = new Color(1f, 0.86f, 0.62f); intensity = 3.0f; break;
+                    case "SA": color = new Color(1f, 0.80f, 0.56f); intensity = 2.7f; break;
+                    case "BI": color = new Color(1f, 0.78f, 0.52f); intensity = 2.5f; break;
+                    case "DN": color = new Color(1f, 0.84f, 0.58f); intensity = 2.8f; break;
+                    case "KU": color = new Color(1f, 0.90f, 0.68f); intensity = 3.2f; break;
+                    case "SH": color = new Color(1f, 0.80f, 0.54f); intensity = 2.4f; break;
+                    case "KO": color = new Color(1f, 0.80f, 0.56f); intensity = 2.6f; break;
+                    case "ZY": color = new Color(1f, 0.86f, 0.64f); intensity = 2.8f; break;
+                    case "BO": color = new Color(1f, 0.66f, 0.40f); intensity = 1.8f; break;
                 }
-                float range = Mathf.Max(w, d) * 0.8f + 6f;
+
+                // Drita kryesore nga tavani.
+                float range = Mathf.Max(w, d) * 0.72f + 4.5f;
                 CeilingLamp(color, range, intensity, "RoomLight_" + l.Id);
-                // Add a secondary fill light at floor level for better visibility
-                Lamp(new Vector3(l.Center.x, l.Y + 0.8f, l.Center.z),
-                    new Color(color.r * 0.7f, color.g * 0.7f, color.b * 0.7f),
-                    Mathf.Max(w, d) * 0.4f + 2f, intensity * 0.3f, "FillLight_" + l.Id);
+
+                // Pishine e ngrohte e zhvendosur — jep drejtim, si nga nje llambe e fshehur.
+                Vector3 warm = new Vector3(l.Center.x + w * 0.18f * DS, l.Y + 1.2f, l.Center.z - d * 0.12f * DS);
+                Lamp(warm, new Color(1f, 0.70f, 0.40f),
+                    Mathf.Max(w, d) * 0.42f + 2f, intensity * 0.55f, "WarmPool_" + l.Id);
+
+                // Mbushje e ftohte shume e ulet — hijet lexohen, por s'zhduken.
+                Lamp(new Vector3(l.Center.x, l.Y + 0.7f, l.Center.z),
+                    new Color(0.48f, 0.52f, 0.64f),
+                    Mathf.Max(w, d) * 0.35f + 1.5f, intensity * 0.14f, "FillLight_" + l.Id);
             }
 
             // =====================================================
