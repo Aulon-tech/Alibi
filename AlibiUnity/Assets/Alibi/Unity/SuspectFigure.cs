@@ -43,11 +43,32 @@ namespace Alibi.Unity
         bool restSet;
         float talkUntil = -1f;
 
+        bool lookActive;
+        bool lookGateBody;
+        Vector3 lookPoint;
+        float lookHeld;
+        float headYaw;
+        float headPitch;
+
+        // Përgjigjja ndaj një pyetjeje: gjesti i kokës (Po / Jo) dhe kthimi nga detektivi.
+        public enum Gesture { None, Nod, Shake }
+        Gesture gesture;
+        float gestureStart = -1f;
+        float faceUntil = -1f;
+
         static Shader s_cachedShader;
         static readonly Dictionary<string, Material> s_mats = new Dictionary<string, Material>();
 
         const float TurnSpeed = 3.5f;
         const float TalkBlendSpeed = 4.5f;
+        const float GestureTime = 1.1f;
+
+        // Koka kthehet e para dhe shume me shpejt se trupi; trupi vjen pas.
+        const float MaxHeadYaw = 68f;
+        const float MaxHeadPitch = 14f;
+        const float HeadTurnSpeed = 260f;  // grade ne sekonde
+        const float BodyTurnDelay = 0.35f; // sa pret trupi para se te kthehet
+        const float BodyTurnAngle = 55f;   // mbi kete kend trupi kthehet menjehere
 
         // ───────────── pamja e secilit ─────────────
 
@@ -284,28 +305,77 @@ namespace Alibi.Unity
             talkUntil = Time.time + seconds;
         }
 
+        // Përgjigjet ndaj një pyetjeje: flet aq gjatë sa e kërkon përgjigjja, tund kokën
+        // për «Po» / «Jo» dhe, nëse jepet face, kthehet nga detektivi derisa mbaron.
+        public void Answer(string text, Vector3? face = null)
+        {
+            float seconds = TalkSeconds(text);
+            Talk(seconds);
+            gesture = GestureFor(text);
+            gestureStart = gesture != Gesture.None ? Time.time : -1f;
+            if (face.HasValue)
+            {
+                LookAt(face.Value);
+                faceUntil = talkUntil + 0.6f;
+            }
+        }
+
+        // Sa sekonda flet figura për një përgjigje: rreth 0.3 s për fjalë, brenda 1.6–5 s.
+        public static float TalkSeconds(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return 2.5f;
+            int words = text.Split(new[] { ' ', '\t', '\n' }, System.StringSplitOptions.RemoveEmptyEntries).Length;
+            return Mathf.Clamp(1.2f + words * 0.3f, 1.6f, 5f);
+        }
+
+        // «Po, …» → pohim me kokë; «Jo, …» → mohim me kokë; çdo gjë tjetër → pa gjest.
+        public static Gesture GestureFor(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return Gesture.None;
+            int i = 0;
+            while (i < text.Length && !char.IsLetter(text[i])) i++;
+            int start = i;
+            while (i < text.Length && char.IsLetter(text[i])) i++;
+            string first = text.Substring(start, i - start);
+            if (string.Equals(first, "Po", System.StringComparison.OrdinalIgnoreCase)) return Gesture.Nod;
+            if (string.Equals(first, "Jo", System.StringComparison.OrdinalIgnoreCase)) return Gesture.Shake;
+            return Gesture.None;
+        }
+
         // Kthehet nga drejtimi që kishte kur u vendos.
         public void ClearLook()
         {
+            lookActive = false;
+            lookGateBody = false;
+            lookHeld = 0f;
             if (!restSet) return;
             targetRotation = restRotation;
             hasTargetRotation = true;
         }
 
+        // Kthim i drejtperdrejte: trupi niset menjehere. E perdorin kinematikat.
         public void LookAt(Vector3 target)
+        {
+            SetLook(target, false);
+        }
+
+        // Kthim kur lojtari afrohet: koka e para, trupi pas BodyTurnDelay.
+        public void LookAtPlayer(Vector3 target)
+        {
+            SetLook(target, true);
+        }
+
+        void SetLook(Vector3 target, bool gateBody)
         {
             if (!restSet)
             {
                 restRotation = transform.rotation;
                 restSet = true;
             }
-            Vector3 dir = target - transform.position;
-            dir.y = 0f;
-            if (dir.sqrMagnitude > 0.0001f)
-            {
-                targetRotation = Quaternion.LookRotation(dir.normalized, Vector3.up);
-                hasTargetRotation = true;
-            }
+            if (!lookActive) lookHeld = 0f;
+            lookActive = true;
+            lookGateBody = gateBody;
+            lookPoint = target;
         }
 
         void Update()
@@ -332,6 +402,30 @@ namespace Alibi.Unity
             // 2. Qetësi kundrejt të folurit
             talkingWeight = Mathf.MoveTowards(talkingWeight, isTalking ? 1f : 0f, Time.deltaTime * TalkBlendSpeed);
 
+            // 2b. Shikimi: lojtari leviz, prandaj drejtimi rillogaritet cdo frame.
+            float wantHeadYaw = 0f, wantHeadPitch = 0f;
+            if (lookActive)
+            {
+                Vector3 d = lookPoint - transform.position;
+                Vector3 flat = new Vector3(d.x, 0f, d.z);
+                float flatLen = flat.magnitude;
+                if (flatLen > 0.01f)
+                {
+                    targetRotation = Quaternion.LookRotation(flat / flatLen, Vector3.up);
+                    hasTargetRotation = true;
+                    wantHeadYaw = Mathf.Clamp(
+                        Mathf.DeltaAngle(transform.eulerAngles.y, targetRotation.eulerAngles.y),
+                        -MaxHeadYaw, MaxHeadYaw);
+                    float headY = headPivot != null ? headPivot.position.y : transform.position.y;
+                    wantHeadPitch = Mathf.Clamp(
+                        -Mathf.Atan2(lookPoint.y - headY, flatLen) * Mathf.Rad2Deg,
+                        -MaxHeadPitch, MaxHeadPitch);
+                }
+                lookHeld += Time.deltaTime;
+            }
+            headYaw = Mathf.MoveTowards(headYaw, wantHeadYaw, HeadTurnSpeed * Time.deltaTime);
+            headPitch = Mathf.MoveTowards(headPitch, wantHeadPitch, HeadTurnSpeed * Time.deltaTime);
+
             Quaternion idleHead = Quaternion.Euler(
                 Mathf.Sin(Time.time * 1.4f + phaseOffset) * 2f,
                 Mathf.Cos(Time.time * 0.9f + phaseOffset) * 4f,
@@ -340,7 +434,30 @@ namespace Alibi.Unity
                 Mathf.Sin(Time.time * 8.5f + phaseOffset) * 8f,
                 Mathf.Sin(Time.time * 4f + phaseOffset * 1.3f) * 4f,
                 0f);
-            if (headPivot != null) headPivot.localRotation = Quaternion.Slerp(idleHead, talkHead, talkingWeight);
+            Quaternion head = Quaternion.Slerp(idleHead, talkHead, talkingWeight);
+
+            // Gjesti Po / Jo: dy-tri lëvizje të qarta që shuhen gradualisht brenda GestureTime.
+            // Gjesti behet mbi drejtimin ku e ka kthyer koka shikimi, prandaj aplikohet i fundit.
+            Quaternion gestureMove = Quaternion.identity;
+            if (gestureStart >= 0f)
+            {
+                float g = Time.time - gestureStart;
+                if (g >= GestureTime)
+                {
+                    gesture = Gesture.None;
+                    gestureStart = -1f;
+                }
+                else
+                {
+                    float fade = 1f - g / GestureTime;
+                    gestureMove = gesture == Gesture.Nod
+                        ? Quaternion.Euler(Mathf.Sin(g * Mathf.PI * 2f * 2.2f) * 14f * fade, 0f, 0f)
+                        : Quaternion.Euler(0f, Mathf.Sin(g * Mathf.PI * 2f * 2.6f) * 18f * fade, 0f);
+                    head = Quaternion.Slerp(head, Quaternion.identity, fade * 0.7f);
+                }
+            }
+            if (headPivot != null)
+                headPivot.localRotation = head * Quaternion.Euler(headPitch, headYaw, 0f) * gestureMove;
 
             Quaternion idleL = Quaternion.Euler(Mathf.Sin(Time.time * 1.2f + phaseOffset) * 2f, 0f, -4f);
             Quaternion idleR = Quaternion.Euler(Mathf.Sin(Time.time * 1.2f + phaseOffset) * 2f, 0f, 4f);
@@ -349,9 +466,23 @@ namespace Alibi.Unity
             if (leftArmPivot != null) leftArmPivot.localRotation = Quaternion.Slerp(idleL, talkL, talkingWeight);
             if (rightArmPivot != null) rightArmPivot.localRotation = Quaternion.Slerp(idleR, talkR, talkingWeight);
 
-            // 3. Kthimi i ngadaltë rreth boshtit Y
+            // 3. Pas përgjigjes kthehet nga drejtimi i vet (ResidentFigure e rikthen nga lojtari kur është afër).
+            if (faceUntil > 0f && Time.time > faceUntil)
+            {
+                faceUntil = -1f;
+                ClearLook();
+            }
+
+            // 4. Kthimi i ngadaltë rreth boshtit Y. Kur lojtari afrohet, trupi pret
+            // sa koka te kthehet; kthehet menjehere vetem nese kendi eshte i madh.
             if (hasTargetRotation)
-                transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, Time.deltaTime * TurnSpeed);
+            {
+                bool turnBody = !lookActive || !lookGateBody
+                             || lookHeld > BodyTurnDelay
+                             || Mathf.Abs(Mathf.DeltaAngle(transform.eulerAngles.y, targetRotation.eulerAngles.y)) > BodyTurnAngle;
+                if (turnBody)
+                    transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, Time.deltaTime * TurnSpeed);
+            }
         }
 
         // ───────────── ndihmës ─────────────
