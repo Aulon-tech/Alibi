@@ -558,22 +558,119 @@ namespace Alibi.Unity
                 Ball("LampShade", kit.Glow(glowHex, 1.8f), u, v, y0 + 0.2f, 0.18f);
             }
 
-            void Chair(float u, float v, float backSide)
+            // ====== mobilje me kembe dhe trashesi te vertete ======
+            // Kater kembe te holla nen nje siperfaqe; pa kolider, se siperfaqja e mban lojtarin jashte.
+            void Legs(string name, Material mat, float u, float v, float sx, float sz, float topY, float thick)
             {
-                Cube("ChairSeat", M("#5B3F2A"), u, v, 0f, 0.26f, 0.22f, 0.26f);
-                if (backSide != 0f) Cube("ChairBack", M("#5B3F2A"), u, v + backSide * 0.115f, 0.22f, 0.26f, 0.22f, 0.04f, false);
+                float du = Mathf.Max(0f, sx * 0.5f - thick * 0.5f - 0.02f);
+                float dv = Mathf.Max(0f, sz * 0.5f - thick * 0.5f - 0.02f);
+                for (int i = 0; i < 4; i++)
+                {
+                    float ou = (i == 0 || i == 3) ? -du : du;
+                    float ov = i < 2 ? -dv : dv;
+                    Cube(name + "Leg" + i, mat, u + ou, v + ov, 0f, thick, topY, thick, false);
+                }
             }
 
-            void Books(float u0, float u1, float v, float topY, int seed)
+            // Tavoline: siperfaqe me trashesi, brez anesor dhe kater kembe, jo nje bllok i ngurte.
+            // topY eshte lartesia e siperfaqes, si lartesia e bllokut te meparshem.
+            void Table(string name, Material mat, float u, float v, float sx, float sz, float topY,
+                       float topThick = 0.05f, float legThick = 0.055f)
             {
-                float u = u0 + 0.05f;
+                Cube(name, mat, u, v, topY - topThick, sx, topThick, sz);
+                float apronY = topY - topThick - 0.055f;
+                if (apronY > 0.05f)
+                {
+                    Cube(name + "ApronU", mat, u, v, apronY, sx - 0.1f, 0.05f, 0.04f, false);
+                    Cube(name + "ApronD", mat, u, v, apronY, 0.04f, 0.05f, sz - 0.1f, false);
+                }
+                Legs(name, mat, u, v, sx, sz, topY - topThick, legThick);
+            }
+
+            // Raft vere: dy shtylla anesore dhe derrasa horizontale, qe duken shishet mes tyre.
+            void WineRack(string name, float u, float v, float sx, float sz, float h)
+            {
+                var wood = M("#4A3320");
+                Cube(name, wood, u, v - sz * 0.5f + 0.03f, 0f, sx, h, 0.06f);
+                Cube(name + "PostB", wood, u, v + sz * 0.5f - 0.03f, 0f, sx, h, 0.06f);
+                Cube(name + "Back", M("#3A2819"), u - sx * 0.5f + 0.015f, v, 0f, 0.03f, h, sz, false);
+                for (int i = 0; i <= 3; i++)
+                    Cube(name + "Board" + i, wood, u, v, 0.06f + (h - 0.1f) * i / 3f, sx - 0.02f, 0.03f, sz - 0.07f, false);
+            }
+
+            // Doreze/kapese e vogel prej bronzi per sirtare dhe dyer mobiljesh.
+            void Knob(float u, float v, float y, float dia = 0.05f)
+            {
+                Ball("Knob", M("#C9A227", 0.6f), u, v, y, dia);
+            }
+
+            // Komodine/bufe: trup, dy sirtare te dukshem me doreza dhe baze e ulet.
+            void Cabinet(string name, Material mat, float u, float v, float sx, float sz, float h,
+                         int drawers = 2, bool alongU = true)
+            {
+                // Siperfaqja e sipërme perfundon pikerisht ne h, qe sendet mbi te te rrine sakte.
+                Cube(name, mat, u, v, 0.06f, sx, h - 0.09f, sz);
+                Cube(name + "Plinth", M("#3A2819"), u, v, 0f, sx - 0.06f, 0.06f, sz - 0.06f, false);
+                Cube(name + "Top", M("#3A2819", 0.25f), u, v, h - 0.03f, sx + 0.04f, 0.03f, sz + 0.04f, false);
+                float face = alongU ? sz * 0.5f + 0.004f : sx * 0.5f + 0.004f;
+                float span = alongU ? sx : sz;
+                for (int i = 0; i < drawers; i++)
+                {
+                    float t = drawers == 1 ? 0f : -0.5f + i / (float)(drawers - 1);
+                    float du = alongU ? t * (span - 0.18f) : 0f;
+                    float dv = alongU ? 0f : t * (span - 0.18f);
+                    float fw = alongU ? (span / drawers) - 0.07f : 0.016f;
+                    float fz = alongU ? 0.016f : (span / drawers) - 0.07f;
+                    Cube(name + "Face" + i, M("#5B3F2A", 0.25f), u + du + (alongU ? 0f : face), v + dv + (alongU ? face : 0f),
+                        h * 0.35f, fw, h * 0.42f, fz, false);
+                    Knob(u + du + (alongU ? 0f : face + 0.02f), v + dv + (alongU ? face + 0.02f : 0f), h * 0.56f, 0.045f);
+                }
+            }
+
+            // Karrige: kater kembe, ndenjese e holle dhe shpine me dy shtylla e dy traversa.
+            void Chair(float u, float v, float backSide)
+            {
+                var wood = M("#5B3F2A");
+                float seatY = 0.22f, seat = 0.26f;
+                Cube("ChairSeat", wood, u, v, seatY - 0.035f, seat, 0.035f, seat);
+                Legs("Chair", wood, u, v, seat, seat, seatY - 0.035f, 0.035f);
+                if (backSide != 0f)
+                {
+                    float bv = v + backSide * (seat * 0.5f - 0.02f);
+                    Cube("ChairPostL", wood, u - seat * 0.42f, bv, seatY, 0.035f, 0.26f, 0.035f, false);
+                    Cube("ChairPostR", wood, u + seat * 0.42f, bv, seatY, 0.035f, 0.26f, 0.035f, false);
+                    Cube("ChairRailT", wood, u, bv, seatY + 0.22f, seat * 0.84f, 0.04f, 0.03f, false);
+                    Cube("ChairRailM", wood, u, bv, seatY + 0.12f, seat * 0.84f, 0.03f, 0.025f, false);
+                }
+            }
+
+            // Libra ne kembe mbi nje derrase; lartesite ndryshojne, dhe ndonje rri pak i anuar.
+            void Books(float u0, float u1, float v, float topY, int seed, float depth = 0.18f)
+            {
+                float u = u0 + 0.03f;
                 int i = seed;
                 while (u < u1 - 0.05f)
                 {
-                    float bw = 0.05f + 0.03f * ((i * 7) % 3);
-                    float bh = 0.14f + 0.06f * ((i * 5) % 3);
-                    Cube("Book", M(BookColors[i % BookColors.Length], 0.1f), u + bw * 0.5f, v, topY, bw, bh, 0.18f, false);
-                    u += bw + 0.012f;
+                    float bw = 0.04f + 0.025f * ((i * 7) % 3);
+                    float bh = 0.12f + 0.05f * ((i * 5) % 3);
+                    float tilt = (i % 7) == 0 ? 6f : 0f;
+                    Cube("Book", M(BookColors[i % BookColors.Length], 0.1f), u + bw * 0.5f, v, topY, bw, bh, depth, false, tilt);
+                    u += bw + 0.01f;
+                    i++;
+                }
+            }
+
+            // Po ato libra, por te rreshtuar pergjate boshtit v (rafte ne muret anesore).
+            void BooksAlongV(float v0, float v1, float u, float topY, int seed, float depth = 0.18f)
+            {
+                float v = v0 + 0.03f;
+                int i = seed;
+                while (v < v1 - 0.05f)
+                {
+                    float bw = 0.04f + 0.025f * ((i * 7) % 3);
+                    float bh = 0.12f + 0.05f * ((i * 5) % 3);
+                    Cube("Book", M(BookColors[i % BookColors.Length], 0.1f), u, v + bw * 0.5f, topY, depth, bh, bw, false);
+                    v += bw + 0.01f;
                     i++;
                 }
             }
@@ -590,10 +687,45 @@ namespace Alibi.Unity
                 }
             }
 
+            // Raft i hapur: anet, pjesa e pasme, baza dhe dy derrasa te brendshme me libra.
+            // Nuk eshte me nje bllok i mbyllur, por trashesia e drurit mban te njejtin vend.
             void Shelf(string name, float u, float v, float sx, float sz, float h, int seed, bool booksAlongU)
             {
-                Cube(name, M("#4A3320"), u, v, 0f, sx, h, sz);
-                if (booksAlongU) Books(u - sx * 0.5f, u + sx * 0.5f, v, h, seed);
+                var wood = M("#4A3320");
+                var dark = M("#3A2819");
+                const float T = 0.038f;              // trashesia reale e derrases
+                const int Boards = 2;                // derrasa te brendshme pervec bazes dhe majes
+                float baseH = 0.06f, topY = h - T;
+                Cube(name + "Base", dark, u, v, 0f, sx, baseH, sz);
+                Cube(name, wood, u, v, topY, sx, T, sz);   // maja mban vazot dhe bimet
+                if (booksAlongU)
+                {
+                    Cube(name + "SideL", wood, u - sx * 0.5f + T * 0.5f, v, baseH, T, topY - baseH, sz);
+                    Cube(name + "SideR", wood, u + sx * 0.5f - T * 0.5f, v, baseH, T, topY - baseH, sz);
+                    Cube(name + "Back", dark, u, v, baseH, sx, topY - baseH, 0.022f, false);
+                    float u0 = u - sx * 0.5f + T, u1 = u + sx * 0.5f - T;
+                    Books(u0, u1, v, baseH, seed);
+                    for (int i = 1; i <= Boards; i++)
+                    {
+                        float by = baseH + (topY - baseH) * i / (Boards + 1f);
+                        Cube(name + "Board" + i, wood, u, v, by, sx - T * 2f, T * 0.8f, sz - 0.02f, false);
+                        Books(u0, u1, v, by + T * 0.8f, seed + i * 5);
+                    }
+                }
+                else
+                {
+                    Cube(name + "SideL", wood, u, v - sz * 0.5f + T * 0.5f, baseH, sx, topY - baseH, T);
+                    Cube(name + "SideR", wood, u, v + sz * 0.5f - T * 0.5f, baseH, sx, topY - baseH, T);
+                    Cube(name + "Back", dark, u, v, baseH, 0.022f, topY - baseH, sz, false);
+                    float v0 = v - sz * 0.5f + T, v1 = v + sz * 0.5f - T;
+                    BooksAlongV(v0, v1, u, baseH, seed + 2);
+                    for (int i = 1; i <= Boards; i++)
+                    {
+                        float by = baseH + (topY - baseH) * i / (Boards + 1f);
+                        Cube(name + "Board" + i, wood, u, v, by, sx - 0.02f, T * 0.8f, sz - T * 2f, false);
+                        BooksAlongV(v0, v1, u, by + T * 0.8f, seed + i * 5 + 2);
+                    }
+                }
             }
 
             void Lamp(Vector3 localPos, Color color, float range, float intensity, string name)
@@ -781,8 +913,9 @@ namespace Alibi.Unity
                 // Curtains flanking imagined window
                 Curtains(2.0f, 2.92f, 0.9f, "#6E2F37");
                 // Small bench by wall
-                Cube("HallBench", M("#5B3F2A"), 0.6f, 2.78f, 0f, 0.6f, 0.24f, 0.22f);
-                Cube("HallCushion", M("#D2AD62", 0.1f), 0.6f, 2.76f, 0.24f, 0.4f, 0.08f, 0.18f, false);
+                Cube("HallBench", M("#5B3F2A"), 0.6f, 2.78f, 0.2f, 0.6f, 0.04f, 0.22f);
+                Legs("HallBench", M("#5B3F2A"), 0.6f, 2.78f, 0.54f, 0.18f, 0.2f, 0.04f);
+                Cube("HallCushion", M("#D2AD62", 0.1f), 0.6f, 2.78f, 0.24f, 0.52f, 0.06f, 0.18f, false);
                 // Door mat
                 Cube("DoorMat", M("#4A3828", 0.05f), 2.0f, 2.85f, 0f, 0.5f, 0.006f, 0.3f, false);
                 // Shoes near door
@@ -795,15 +928,22 @@ namespace Alibi.Unity
                 CeilingFixture("chandelier");
                 Rug(2.2f, 1.5f, 2.4f, 1.5f, "#2E3F5C");
                 // Sofa with cushions
-                Cube("SofaSeat", M("#6E2F37", 0.2f), 2.0f, 2.8f, 0f, 1.7f, 0.22f, 0.24f);
-                Cube("SofaBack", M("#6E2F37", 0.2f), 2.0f, 2.885f, 0f, 1.7f, 0.5f, 0.07f);
-                Cube("SofaArmL", M("#6E2F37", 0.2f), 1.22f, 2.8f, 0f, 0.14f, 0.32f, 0.24f);
-                Cube("SofaArmR", M("#6E2F37", 0.2f), 2.78f, 2.8f, 0f, 0.14f, 0.32f, 0.24f);
-                Cube("CushionL", M("#D2AD62", 0.1f), 1.5f, 2.76f, 0.22f, 0.22f, 0.14f, 0.18f, false, 5f);
-                Cube("CushionM", M("#4A5068", 0.1f), 2.0f, 2.76f, 0.22f, 0.2f, 0.12f, 0.16f, false, -3f);
-                Cube("CushionR", M("#2E3F5C", 0.1f), 2.5f, 2.76f, 0.22f, 0.22f, 0.14f, 0.18f, false, -8f);
+                // Shtrati i divanit rri mbi kater kembe druri; ndenjesja ndahet ne tri jastek.
+                Cube("SofaBase", M("#5A262D", 0.2f), 2.0f, 2.8f, 0.08f, 1.7f, 0.1f, 0.24f);
+                Legs("Sofa", M("#3A2819"), 2.0f, 2.8f, 1.66f, 0.22f, 0.08f, 0.05f);
+                for (int i = 0; i < 3; i++)
+                    Cube("SofaSeat" + i, M("#6E2F37", 0.2f), 1.47f + i * 0.53f, 2.8f, 0.18f, 0.5f, 0.07f, 0.22f, i == 1);
+                Cube("SofaBack", M("#6E2F37", 0.2f), 2.0f, 2.885f, 0.08f, 1.7f, 0.42f, 0.07f);
+                Cube("SofaBackTop", M("#5A262D", 0.2f), 2.0f, 2.885f, 0.5f, 1.72f, 0.05f, 0.09f, false);
+                Cube("SofaArmL", M("#6E2F37", 0.2f), 1.22f, 2.8f, 0.08f, 0.12f, 0.26f, 0.24f);
+                Cube("SofaArmR", M("#6E2F37", 0.2f), 2.78f, 2.8f, 0.08f, 0.12f, 0.26f, 0.24f);
+                Cube("SofaArmTopL", M("#5A262D", 0.2f), 1.22f, 2.8f, 0.34f, 0.14f, 0.035f, 0.26f, false);
+                Cube("SofaArmTopR", M("#5A262D", 0.2f), 2.78f, 2.8f, 0.34f, 0.14f, 0.035f, 0.26f, false);
+                Cube("CushionL", M("#D2AD62", 0.1f), 1.5f, 2.78f, 0.25f, 0.22f, 0.14f, 0.1f, false, 5f);
+                Cube("CushionM", M("#4A5068", 0.1f), 2.0f, 2.78f, 0.25f, 0.2f, 0.12f, 0.09f, false, -3f);
+                Cube("CushionR", M("#2E3F5C", 0.1f), 2.5f, 2.78f, 0.25f, 0.22f, 0.14f, 0.1f, false, -8f);
                 // Coffee table with items
-                Cube("CoffeeTable", M("#7C5A3A", 0.3f), 1.1f, 1.5f, 0f, 0.8f, 0.3f, 0.45f);
+                Table("CoffeeTable", M("#7C5A3A", 0.3f), 1.1f, 1.5f, 0.8f, 0.45f, 0.3f, 0.042f, 0.05f);
                 Cyl("CoffeeCup", M("#D8CBB0"), 1.0f, 1.5f, 0.3f, 0.09f, 0.07f, false);
                 Cube("CoffeeBook", M("#8C3B3B", 0.1f), 1.25f, 1.65f, 0.3f, 0.16f, 0.025f, 0.12f, false);
                 BookStack(1.3f, 1.35f, 0.3f, 3, 2);
@@ -822,18 +962,23 @@ namespace Alibi.Unity
                 // Painting above fireplace
                 WallPainting(3.2f, 0.08f, 0.55f, 0.4f, 0.28f, "#B8923F", "#2A3A4A");
                 // Side table with lamp
-                Cube("SideTable", M("#5B3F2A"), 3.55f, 2.68f, 0f, 0.4f, 0.45f, 0.4f);
+                Table("SideTable", M("#5B3F2A"), 3.55f, 2.68f, 0.4f, 0.4f, 0.45f, 0.038f, 0.045f);
+                Cube("SideTableShelf", M("#5B3F2A"), 3.55f, 2.68f, 0.14f, 0.34f, 0.03f, 0.34f, false);
                 TableLamp(3.55f, 2.68f, 0.45f);
                 SmallPlant(3.55f, 2.5f, 0.45f);
                 // Large potted plant
                 Plant(0.3f, 2.7f);
                 Plant(0.3f, 0.3f);
                 // Armchair + ottoman
-                Cube("ArmchairSeat", M("#5E4A38", 0.2f), 3.6f, 1.5f, 0f, 0.36f, 0.22f, 0.34f);
-                Cube("ArmchairBack", M("#5E4A38", 0.2f), 3.78f, 1.5f, 0f, 0.08f, 0.5f, 0.34f);
-                Cube("ArmchairArmL", M("#5E4A38", 0.2f), 3.6f, 1.32f, 0f, 0.08f, 0.3f, 0.08f, false);
-                Cube("ArmchairArmR", M("#5E4A38", 0.2f), 3.6f, 1.68f, 0f, 0.08f, 0.3f, 0.08f, false);
-                Cube("Ottoman", M("#5E4A38", 0.1f), 3.3f, 1.5f, 0f, 0.24f, 0.14f, 0.24f, false);
+                Cube("ArmchairBase", M("#4A3A2A", 0.2f), 3.6f, 1.5f, 0.07f, 0.36f, 0.1f, 0.34f);
+                Legs("Armchair", M("#3A2819"), 3.6f, 1.5f, 0.32f, 0.3f, 0.07f, 0.045f);
+                Cube("ArmchairSeat", M("#5E4A38", 0.2f), 3.6f, 1.5f, 0.17f, 0.34f, 0.07f, 0.32f, false);
+                Cube("ArmchairBack", M("#5E4A38", 0.2f), 3.78f, 1.5f, 0.07f, 0.08f, 0.44f, 0.34f);
+                Cube("ArmchairArmL", M("#5E4A38", 0.2f), 3.6f, 1.32f, 0.07f, 0.08f, 0.26f, 0.08f, false);
+                Cube("ArmchairArmR", M("#5E4A38", 0.2f), 3.6f, 1.68f, 0.07f, 0.08f, 0.26f, 0.08f, false);
+                Cube("ArmchairCushion", M("#6E2F37", 0.1f), 3.66f, 1.5f, 0.24f, 0.16f, 0.1f, 0.22f, false, 7f);
+                Cube("Ottoman", M("#5E4A38", 0.1f), 3.3f, 1.5f, 0.06f, 0.24f, 0.09f, 0.24f, false);
+                Legs("Ottoman", M("#3A2819"), 3.3f, 1.5f, 0.2f, 0.2f, 0.06f, 0.03f);
                 // Floor lamp by armchair
                 FloorLamp(3.75f, 2.0f);
                 // Curtains
@@ -860,7 +1005,7 @@ namespace Alibi.Unity
                 Shelf("ShelfE1", 2.8f, 0.52f, 0.26f, 0.74f, 0.85f, 0, false);
                 Shelf("ShelfE2", 2.8f, 2.3f, 0.26f, 0.5f, 0.85f, 0, false);
                 // Reading table with items
-                Cube("ReadingTable", M("#7C5A3A", 0.3f), 1.9f, 1.5f, 0f, 0.7f, 0.32f, 0.5f);
+                Table("ReadingTable", M("#7C5A3A", 0.3f), 1.9f, 1.5f, 0.7f, 0.5f, 0.32f);
                 Cube("OpenBook", M("#D8CBB0", 0.1f), 1.78f, 1.5f, 0.32f, 0.2f, 0.02f, 0.14f, false);
                 TableLamp(2.1f, 1.5f, 0.32f, "#FFC97A");
                 BookStack(1.65f, 1.3f, 0.32f, 4, 7);
@@ -870,9 +1015,14 @@ namespace Alibi.Unity
                 Cyl("GlobeStand", M("#5B3F2A"), 0.4f, 1.5f, 0f, 0.08f, 0.5f, false);
                 Ball("Globe", M("#3B5C8C", 0.2f), 0.4f, 1.5f, 0.6f, 0.2f);
                 // Reading chair with footstool
-                Cube("ReadChairSeat", M("#6E2F37", 0.2f), 1.5f, 0.8f, 0f, 0.3f, 0.22f, 0.3f);
-                Cube("ReadChairBack", M("#6E2F37", 0.2f), 1.5f, 0.65f, 0.22f, 0.3f, 0.26f, 0.04f, false);
-                Cube("Footstool", M("#6E2F37", 0.1f), 1.5f, 1.0f, 0f, 0.2f, 0.12f, 0.18f, false);
+                Cube("ReadChairBase", M("#5A262D", 0.2f), 1.5f, 0.8f, 0.07f, 0.3f, 0.1f, 0.3f);
+                Legs("ReadChair", M("#3A2819"), 1.5f, 0.8f, 0.26f, 0.26f, 0.07f, 0.04f);
+                Cube("ReadChairSeat", M("#6E2F37", 0.2f), 1.5f, 0.8f, 0.17f, 0.28f, 0.07f, 0.28f, false);
+                Cube("ReadChairBack", M("#6E2F37", 0.2f), 1.5f, 0.66f, 0.17f, 0.3f, 0.34f, 0.045f, false);
+                Cube("ReadChairArmL", M("#5A262D", 0.2f), 1.36f, 0.82f, 0.24f, 0.035f, 0.035f, 0.24f, false);
+                Cube("ReadChairArmR", M("#5A262D", 0.2f), 1.64f, 0.82f, 0.24f, 0.035f, 0.035f, 0.24f, false);
+                Cube("Footstool", M("#6E2F37", 0.1f), 1.5f, 1.0f, 0.07f, 0.2f, 0.06f, 0.18f, false);
+                Legs("Footstool", M("#3A2819"), 1.5f, 1.0f, 0.17f, 0.15f, 0.07f, 0.028f);
                 // Floor lamp by reading chair
                 FloorLamp(1.2f, 0.6f, "#FFC97A");
                 // Additional book stacks on floor
@@ -894,7 +1044,7 @@ namespace Alibi.Unity
                 CeilingFixture("chandelier");
                 Rug(1.9f, 1.5f, 1.9f, 1.3f, "#5E2430");
                 // Dining table with full settings
-                Cube("DiningTable", M("#7C5A3A", 0.3f), 1.9f, 1.5f, 0f, 1.2f, 0.32f, 0.6f);
+                Table("DiningTable", M("#7C5A3A", 0.3f), 1.9f, 1.5f, 1.2f, 0.6f, 0.32f, 0.05f, 0.06f);
                 Cube("TableCloth", M("#D8CBB0", 0.05f), 1.9f, 1.5f, 0.32f, 1.3f, 0.01f, 0.5f, false);
                 Candle(1.6f, 1.5f, 0.33f, "Candle1");
                 Candle(2.2f, 1.5f, 0.33f, "Candle2");
@@ -921,7 +1071,7 @@ namespace Alibi.Unity
                 Chair(2.68f, 1.5f, 0f);
                 Chair(1.12f, 1.5f, 0f);
                 // Sideboard with decorations
-                Cube("Sideboard", M("#4A3320"), 1.5f, 2.78f, 0f, 1.4f, 0.5f, 0.26f);
+                Cabinet("Sideboard", M("#4A3320"), 1.5f, 2.78f, 1.4f, 0.26f, 0.5f, 3);
                 Cyl("SideboardVase", M("#B8923F", 0.5f), 1.0f, 2.78f, 0.5f, 0.12f, 0.2f, false);
                 Cyl("WineBottle", M("#2F3A28", 0.4f), 1.8f, 2.78f, 0.5f, 0.06f, 0.18f, false);
                 Cyl("WineBottle2", M("#5A2F3A", 0.4f), 1.6f, 2.78f, 0.5f, 0.06f, 0.18f, false);
@@ -956,7 +1106,16 @@ namespace Alibi.Unity
                 Cyl("Kettle", M("#8A9099", 0.5f), 2.8f, 0.7f, 0.46f, 0.12f, 0.1f, false);
                 Lamp(P(2.8f, 0.55f, 0.7f), new Color(1f, 0.45f, 0.2f), 1.8f, 0.4f, "StoveGlow");
                 // Counter with sink
-                Cube("Counter", M("#6A6F73", 0.3f), 1.15f, 0.22f, 0f, 1.5f, 0.42f, 0.27f);
+                // Banaku: trup druri me sirtare dhe nje pllake guri siper.
+                Cube("CounterBody", M("#7C5A3A", 0.2f), 1.15f, 0.22f, 0.05f, 1.5f, 0.33f, 0.27f);
+                Cube("CounterPlinth", M("#3A2819"), 1.15f, 0.22f, 0f, 1.44f, 0.05f, 0.23f, false);
+                Cube("Counter", M("#6A6F73", 0.3f), 1.15f, 0.22f, 0.38f, 1.54f, 0.04f, 0.3f);
+                for (int i = 0; i < 3; i++)
+                {
+                    float du = 1.15f + (i - 1) * 0.46f;
+                    Cube("CounterDoor" + i, M("#6A4A2E", 0.25f), du, 0.085f, 0.1f, 0.4f, 0.24f, 0.014f, false);
+                    Knob(du + 0.16f, 0.07f, 0.2f, 0.04f);
+                }
                 Cube("Basin", M("#3A4650", 0.5f), 1.0f, 0.22f, 0.42f, 0.4f, 0.012f, 0.18f, false);
                 Cyl("Faucet", M("#8A9099", 0.6f), 1.0f, 0.12f, 0.42f, 0.03f, 0.15f, false);
                 // Cutting board, knife, spice jars
@@ -968,15 +1127,15 @@ namespace Alibi.Unity
                 for (int i = 0; i < 4; i++)
                     Cyl("StackPlate" + i, M("#D8CBB0", 0.1f), 0.55f, 0.22f, 0.42f + i * 0.013f, 0.12f, 0.012f, false);
                 // Cupboards
-                Cube("CupboardL", M("#7C5A3A"), 0.55f, 2.78f, 0f, 0.8f, 0.6f, 0.26f);
-                Cube("CupboardR", M("#7C5A3A"), 2.45f, 2.78f, 0f, 0.8f, 0.6f, 0.26f);
+                Cabinet("CupboardL", M("#7C5A3A"), 0.55f, 2.78f, 0.8f, 0.26f, 0.6f, 2);
+                Cabinet("CupboardR", M("#7C5A3A"), 2.45f, 2.78f, 0.8f, 0.26f, 0.6f, 2);
                 // Hanging pan rack + pans
                 Cube("PanRack", M("#2B2B2E"), 1.5f, 1.5f, 0.95f, 0.6f, 0.03f, 0.06f, false);
                 Cyl("HangingPan1", M("#4A5058", 0.4f), 1.3f, 1.5f, 0.8f, 0.16f, 0.03f, false);
                 Cyl("HangingPan2", M("#4A5058", 0.4f), 1.7f, 1.5f, 0.82f, 0.14f, 0.03f, false);
                 Cyl("HangingPan3", M("#6A6F73", 0.4f), 1.5f, 1.5f, 0.78f, 0.12f, 0.03f, false);
                 // Kitchen table with items
-                Cube("KitchenTable", M("#7C5A3A", 0.2f), 1.5f, 1.5f, 0f, 0.6f, 0.35f, 0.5f);
+                Table("KitchenTable", M("#7C5A3A", 0.2f), 1.5f, 1.5f, 0.6f, 0.5f, 0.35f, 0.045f, 0.05f);
                 Cyl("KitMug", M("#D8CBB0"), 1.3f, 1.5f, 0.35f, 0.06f, 0.07f, false);
                 Paper(1.6f, 1.3f, 0.35f, 8f);
                 // Stool at kitchen table
@@ -999,10 +1158,8 @@ namespace Alibi.Unity
                 // Lantern on stand
                 Cyl("LanternPole", M("#2B2B2E"), 2.75f, 2.75f, 0f, 0.07f, 0.8f);
                 Ball("Lantern", kit.Glow("#FFC97A", 2f), 2.75f, 2.75f, 0.9f, 0.22f);
-                // Stair railing post
-                Cyl("RailPost1", M("#5B3F2A"), 1.3f, 0.5f, 0f, 0.06f, 0.5f, false);
-                Cyl("RailPost2", M("#5B3F2A"), 1.3f, 2.0f, 0f, 0.06f, 0.5f, false);
-                Cube("Railing", M("#5B3F2A"), 1.3f, 1.25f, 0.48f, 0.04f, 0.04f, 1.5f * PS / DS, false);
+                // Parmaket e vertete i ndertohen shkalleve ne MapBuilder (StairRailing);
+                // parmaku dekorativ qe rrinte ne mes te hapave u hoq.
                 // Wall paintings along staircase
                 WallPainting(2.5f, 0.08f, 0.4f, 0.22f, 0.18f, "#5B3F2A", "#3B5C8C");
                 WallPainting(2.5f, 0.08f, 0.7f, 0.2f, 0.16f, "#4A3320", "#6E4A2E");
@@ -1049,17 +1206,21 @@ namespace Alibi.Unity
             {
                 CeilingFixture("flush");
                 // Console table with vase
-                Cube("Console", M("#5B3F2A"), 1.5f, 0.22f, 0f, 1.0f, 0.42f, 0.26f);
+                Table("Console", M("#5B3F2A"), 1.5f, 0.22f, 1.0f, 0.26f, 0.42f, 0.04f, 0.045f);
+                Cube("ConsoleShelf", M("#5B3F2A"), 1.5f, 0.22f, 0.12f, 0.9f, 0.03f, 0.2f, false);
                 Cyl("Vase", M("#B8923F", 0.5f), 1.5f, 0.22f, 0.42f, 0.12f, 0.18f, false);
                 SmallPlant(1.8f, 0.22f, 0.42f);
                 // Grandfather clock
                 Cube("GrandfatherClock", M("#4A3320"), 0.22f, 1.5f, 0f, 0.28f, 1.0f, 0.3f);
                 Cube("ClockFace", kit.Glow("#F0E6C8", 1.2f), 0.22f, 1.5f, 0.82f, 0.29f, 0.14f, 0.16f, false);
                 // Benches along north wall
-                Cube("BenchL", M("#5B3F2A"), 0.7f, 2.78f, 0f, 0.8f, 0.25f, 0.24f);
-                Cube("BenchCushionL", M("#6E2F37", 0.1f), 0.7f, 2.76f, 0.25f, 0.6f, 0.06f, 0.2f, false);
-                Cube("BenchR", M("#5B3F2A"), 2.9f, 2.78f, 0f, 0.8f, 0.25f, 0.24f);
-                Cube("BenchCushionR", M("#2E3F5C", 0.1f), 2.9f, 2.76f, 0.25f, 0.6f, 0.06f, 0.2f, false);
+                // Stola me kembe te vecanta dhe jastek siper.
+                Cube("BenchL", M("#5B3F2A"), 0.7f, 2.78f, 0.21f, 0.8f, 0.04f, 0.24f);
+                Legs("BenchL", M("#5B3F2A"), 0.7f, 2.78f, 0.74f, 0.2f, 0.21f, 0.04f);
+                Cube("BenchCushionL", M("#6E2F37", 0.1f), 0.7f, 2.78f, 0.25f, 0.72f, 0.05f, 0.2f, false);
+                Cube("BenchR", M("#5B3F2A"), 2.9f, 2.78f, 0.21f, 0.8f, 0.04f, 0.24f);
+                Legs("BenchR", M("#5B3F2A"), 2.9f, 2.78f, 0.74f, 0.2f, 0.21f, 0.04f);
+                Cube("BenchCushionR", M("#2E3F5C", 0.1f), 2.9f, 2.78f, 0.25f, 0.72f, 0.05f, 0.2f, false);
                 Plant(3.35f, 0.3f);
                 Plant(0.3f, 0.3f);
                 // Wall paintings
@@ -1080,7 +1241,12 @@ namespace Alibi.Unity
                 CeilingFixture("pendant");
                 Rug(1.9f, 1.5f, 1.8f, 1.2f, "#2E3F5C");
                 // Desk with many items
-                Cube("Desk", M("#4A3320", 0.3f), 0.42f, 1.5f, 0f, 0.6f, 0.42f, 1.2f);
+                // Tavolina e punes: siperfaqe me trashesi, nje bllok sirtaresh dhe kembe.
+                Cube("Desk", M("#4A3320", 0.3f), 0.42f, 1.5f, 0.37f, 0.6f, 0.05f, 1.2f);
+                Cabinet("DeskDrawers", M("#4A3320", 0.3f), 0.42f, 1.92f, 0.56f, 0.34f, 0.37f, 2, false);
+                Cube("DeskLegA", M("#3A2819"), 0.17f, 1.02f, 0f, 0.055f, 0.37f, 0.055f, false);
+                Cube("DeskLegB", M("#3A2819"), 0.67f, 1.02f, 0f, 0.055f, 0.37f, 0.055f, false);
+                Cube("DeskPanel", M("#3A2819"), 0.42f, 0.95f, 0.08f, 0.56f, 0.28f, 0.02f, false);
                 TableLamp(0.3f, 1.1f, 0.42f, "#FFE9C4");
                 Cube("Papers", M("#D8CBB0", 0.05f), 0.5f, 1.8f, 0.42f, 0.28f, 0.012f, 0.2f, false);
                 Cube("Folder", M("#D8B365", 0.1f), 0.5f, 1.45f, 0.42f, 0.26f, 0.02f, 0.2f, false);
@@ -1111,8 +1277,9 @@ namespace Alibi.Unity
                 // Floor plant
                 Plant(3.5f, 2.5f);
                 // Guest chair
-                Cube("GuestChairSeat", M("#6E2F37", 0.2f), 2.0f, 0.5f, 0f, 0.3f, 0.22f, 0.3f);
-                Cube("GuestChairBack", M("#6E2F37", 0.2f), 2.0f, 0.35f, 0.22f, 0.3f, 0.22f, 0.04f, false);
+                Cube("GuestChairSeat", M("#6E2F37", 0.2f), 2.0f, 0.5f, 0.19f, 0.3f, 0.05f, 0.3f);
+                Legs("GuestChair", M("#3A2819"), 2.0f, 0.5f, 0.26f, 0.26f, 0.19f, 0.038f);
+                Cube("GuestChairBack", M("#6E2F37", 0.2f), 2.0f, 0.37f, 0.24f, 0.3f, 0.26f, 0.045f, false);
                 // Curtains
                 Curtains(1.5f, 0.08f, 0.7f, "#2E3F5C");
                 // Small rug in front of desk
@@ -1138,8 +1305,9 @@ namespace Alibi.Unity
                 Cyl("BarrelNE", M("#5B3F2A"), 2.72f, dv - 0.28f, 0f, 0.38f, 0.5f);
                 Cyl("BarrelSmall", M("#7C5A3A"), 0.75f, dv - 0.3f, 0f, 0.28f, 0.4f);
                 // Wine racks with bottles
-                Cube("WineRackW", M("#4A3320"), 0.2f, 1.6f, 0f, 0.24f, 0.7f, 1.0f);
-                Cube("WineRackE", M("#4A3320"), 2.8f, 1.6f, 0f, 0.24f, 0.7f, 1.0f);
+                // Raftet e veres: korniza me derrasa horizontale, jo blloqe te plota.
+                WineRack("WineRackW", 0.2f, 1.6f, 0.24f, 1.0f, 0.7f);
+                WineRack("WineRackE", 2.8f, 1.6f, 0.24f, 1.0f, 0.7f);
                 for (int i = 0; i < 5; i++)
                 {
                     Cyl("BottleW" + i, M("#2F5A3A", 0.5f), 0.2f, 1.2f + i * 0.18f, 0.7f, 0.07f, 0.2f, false);

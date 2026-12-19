@@ -260,9 +260,13 @@ namespace Alibi.Unity
                     // Sheshpushimi dhe hapat ndertohen me poshte ne kete bllok. Nuk thirret
                     // BuildStairLanding: do te mbivendosej mbi to dhe do te krijonte z-fighting.
                     int numSteps = StairSteps;
-                    float stairWidth = l.Width * 0.6f;
+                    // Me gjera se me pare (0.6) qe te duken si shkalle kryesore vile,
+                    // por duke lene ende kalim ne te dy anet (1.8 m secila ane).
+                    float stairWidth = l.Width * 0.7f;
                     float stepDepth = l.Depth * 0.7f / numSteps;
                     float stepRise = UpperFloor / numSteps;
+                    float sx0 = l.Center.x - stairWidth * 0.5f;
+                    float sx1 = l.Center.x + stairWidth * 0.5f;
                     for (int s = 0; s < numSteps; s++)
                     {
                         float xPos = l.Center.x;
@@ -273,6 +277,24 @@ namespace Alibi.Unity
                         Box(roomGo.transform, "Step" + s,
                             new Vector3(xPos, yPos, zPos),
                             new Vector3(stairWidth, stepRise, stepDepth * 1.06f), stepMat, true);
+                        // Buza e hapit: nje vije e lehte qe i jep thellesi secilit hap.
+                        Box(roomGo.transform, "StepNose" + s,
+                            new Vector3(xPos, (s + 1) * stepRise - 0.02f, zPos - stepDepth * 0.5f),
+                            new Vector3(stairWidth + 0.06f, 0.045f, 0.07f), capMat);
+                    }
+
+                    // Platforma ne fund: nje shkalle e gjere para hapit te pare, qe tregon
+                    // qarte ku nisin shkallet. Nuk eshte me larte se StepUp, pra kalohet lirshem.
+                    // Nis nga 0.6 m, qe kalimi para deres SH–BO (ne murin jugor) te mbetet i lire.
+                    float footZ0 = l.Z0 + 0.6f, footZ1 = l.Z0 + 1.5f - stepDepth * 0.5f;
+                    if (footZ1 - footZ0 > 0.2f)
+                    {
+                        Box(roomGo.transform, "StairFoot",
+                            new Vector3(l.Center.x, 0.06f, (footZ0 + footZ1) * 0.5f),
+                            new Vector3(stairWidth + 0.6f, 0.12f, footZ1 - footZ0), stepMat, true);
+                        Box(roomGo.transform, "StairFootNose",
+                            new Vector3(l.Center.x, 0.10f, footZ0),
+                            new Vector3(stairWidth + 0.66f, 0.05f, 0.08f), capMat);
                     }
 
                     // Sheshpushimi lart: lidh majen e shkalleve me deren e Korridorit ne murin perendimor.
@@ -292,18 +314,23 @@ namespace Alibi.Unity
                             new Vector3(l.X0 + westW * 0.5f, UpperFloor - 0.1f, l.Center.z),
                             new Vector3(westW, 0.2f, l.Depth), stepMat, true);
                     }
-                    // Stair railing (simple box railing on each side)
-                    float railH = 0.9f;
-                    float railW = 0.06f;
-                    float railLen = numSteps * stepDepth;
-                    float railCenterZ = l.Z0 + 1.5f + railLen * 0.5f;
-                    float railCenterY = UpperFloor * 0.5f + railH * 0.5f;
-                    Box(roomGo.transform, "RailL",
-                        new Vector3(l.Center.x - stairWidth * 0.5f - railW, railCenterY, railCenterZ),
-                        new Vector3(railW, railH, railLen), capMat);
-                    Box(roomGo.transform, "RailR",
-                        new Vector3(l.Center.x + stairWidth * 0.5f + railW, railCenterY, railCenterZ),
-                        new Vector3(railW, railH, railLen), capMat);
+                    // Parmaket e pjerret ne te dy anet: shtylla nisese, balustra dhe doreze
+                    // qe ndjek pjerresine e hapave. Me pare ishte nje slab horizontal pezull.
+                    float railZ0 = l.Z0 + StairStart, railZ1 = l.Z0 + StairEnd(l);
+                    StairRailing(roomGo.transform, "RailL",
+                        new Vector3(sx0 - 0.12f, stepRise, railZ0),
+                        new Vector3(sx0 - 0.12f, UpperFloor, railZ1), capMat);
+                    StairRailing(roomGo.transform, "RailR",
+                        new Vector3(sx1 + 0.12f, stepRise, railZ0),
+                        new Vector3(sx1 + 0.12f, UpperFloor, railZ1), capMat);
+                    // Parmak pergjate buzes se kalimit perendimor (drejt deres SH–KO), qe lojtari
+                    // te mos bjere ne boshllek. Mbaron te maja e shkalleve, ku eshte hyrja.
+                    if (l.Center.x - stairWidth * 0.5f - l.X0 > 0.5f)
+                    {
+                        StairRailing(roomGo.transform, "WalkwayRail",
+                            new Vector3(sx0 - 0.35f, UpperFloor, l.Z0 + 0.3f),
+                            new Vector3(sx0 - 0.35f, UpperFloor, railZ1 - 0.1f), capMat);
+                    }
                 }
 
                 view.Rooms[i] = rv;
@@ -836,6 +863,40 @@ namespace Alibi.Unity
             block.transform.localRotation = rot;
             var bc = block.AddComponent<BoxCollider>();
             bc.size = new Vector3(0.1f, 2.6f, len);
+        }
+
+        // Parmak i pjerret per shkallet: shtylla nisese ne te dy skajet, balustra qe ndjekin
+        // pjerresine, doreze e pjerret dhe nje mur i padukshem qe e mban lojtarin mbi hapa.
+        // a dhe b jane pikat e dorezes ne fund dhe ne krye (y = lartesia e hapit aty).
+        static void StairRailing(Transform parent, string name, Vector3 a, Vector3 b, Material mat)
+        {
+            var dir = b - a;
+            float len = dir.magnitude;
+            if (len < 0.2f) return;
+            const float H = 1.0f;            // lartesia e dorezes mbi hap
+            var rot = Quaternion.LookRotation(dir.normalized, Vector3.up);
+            var mid = (a + b) * 0.5f;
+
+            var bar = Box(parent, name + "_Bar", mid + Vector3.up * H, Vector3.one, mat);
+            bar.transform.localRotation = rot;
+            bar.transform.localScale = new Vector3(0.09f, 0.09f, len);
+
+            Box(parent, name + "_NewelA", a + Vector3.up * ((H + 0.14f) * 0.5f), new Vector3(0.15f, H + 0.14f, 0.15f), mat);
+            Box(parent, name + "_NewelB", b + Vector3.up * ((H + 0.14f) * 0.5f), new Vector3(0.15f, H + 0.14f, 0.15f), mat);
+
+            int n = Mathf.Max(2, Mathf.RoundToInt(len / 0.62f));
+            for (int i = 1; i < n; i++)
+            {
+                var p = Vector3.Lerp(a, b, i / (float)n);
+                Box(parent, name + "_Bal" + i, p + Vector3.up * (H * 0.5f), new Vector3(0.055f, H, 0.055f), mat);
+            }
+
+            var block = new GameObject(name + "_Block");
+            block.transform.SetParent(parent, false);
+            block.transform.localPosition = mid + Vector3.up * (H * 0.5f + 0.5f);
+            block.transform.localRotation = rot;
+            var bc = block.AddComponent<BoxCollider>();
+            bc.size = new Vector3(0.12f, H + 1.0f, len);
         }
 
         static void GroundPiece(Transform root, float x0, float x1, float z0, float z1, Material mat)
