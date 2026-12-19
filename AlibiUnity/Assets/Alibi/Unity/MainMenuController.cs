@@ -36,6 +36,30 @@ namespace Alibi.Unity
         {
             HideSceneObjects();
             Build();
+            TryFirstRunFlow();
+        }
+
+        // Hera e pare qe hapet loja: intro → si luhet → Karta 1, pa e prekur menyne.
+        // Perdoren flamujt qe ekzistojne (alibi_intro_seen + FTUEController.TutorialDone),
+        // keshtu qe lojtari i vjeter e sheh menyne si gjithmone.
+        void TryFirstRunFlow()
+        {
+            if (!IntroVideo.ShouldShow()) return;          // introja eshte pare njehere
+            if (FTUEController.TutorialDone) return;       // tutoriali eshte bere
+            if (AlibiFlow.NextCard() != 1) return;         // ka progres — jo lojtar i ri
+
+            var go = new GameObject("_FirstRunIntro");
+            go.transform.SetParent(_canvas.transform, false);
+            var intro = go.AddComponent<IntroVideo>();
+            intro.Play(_canvas.transform, LevelCards.Card(1), () =>
+            {
+                // Shenohet si e pare qe GameManager.ShowBrief te mos e perserise.
+                IntroVideo.MarkSeen();
+                // StartCard(1) luan rrefimin e Kartes 1 dhe pastaj e nis loje;
+                // FTUEController.ShouldRun kthen true sepse TutorialDone eshte false,
+                // keshtu qe tutoriali «si luhet» nis vete brenda Kartes 1.
+                StartCard(1);
+            });
         }
 
         void Update()
@@ -163,8 +187,10 @@ namespace Alibi.Unity
         {
             var rayTex = RayGradientTex(64, 4);
 
+            // Te lehta — imazhi i detektivit i ka rrezet e veta; keto jane vetem
+            // atmosfere ne pjesen tjeter te ekranit.
             float[] angles = { -55f, -38f, -22f, -5f, 12f, 28f };
-            float[] alphas = { 0.025f, 0.045f, 0.065f, 0.05f, 0.035f, 0.02f };
+            float[] alphas = { 0.025f, 0.040f, 0.055f, 0.045f, 0.030f, 0.020f };
             float[] widths = { 110f, 85f, 100f, 90f, 70f, 80f };
 
             for (int i = 0; i < angles.Length; i++)
@@ -173,8 +199,8 @@ namespace Alibi.Unity
                 go.transform.SetParent(parent, false);
                 var rt = go.AddComponent<RectTransform>();
 
-                // Qendra: zona e detektivit (djathtas-lart)
-                rt.anchorMin = rt.anchorMax = new Vector2(0.72f, 0.62f);
+                // Qendra: prapa supeve te detektivit (box 0.42-1.0 → ekran 0.693)
+                rt.anchorMin = rt.anchorMax = new Vector2(0.693f, 0.760f);
                 rt.sizeDelta = new Vector2(widths[i], 2400f);
                 rt.localEulerAngles = new Vector3(0, 0, angles[i]);
 
@@ -186,7 +212,7 @@ namespace Alibi.Unity
         }
 
         // ==============================================================
-        //  SILUETA E DETEKTIVIT + LUPA
+        //  SILUETA E DETEKTIVIT (hije e kthyer nga drita)
         // ==============================================================
 
         void BuildDetective(RectTransform parent)
@@ -197,53 +223,74 @@ namespace Alibi.Unity
             box.anchorMax = Vector2.one;
             box.offsetMin = box.offsetMax = Vector2.zero;
 
-            // Ambient glow prapa detektivit
-            var ambGo = new GameObject("ambient_glow");
-            ambGo.transform.SetParent(box, false);
-            var ambR = ambGo.AddComponent<RectTransform>();
-            ambR.anchorMin = ambR.anchorMax = new Vector2(0.45f, 0.52f);
-            ambR.sizeDelta = new Vector2(800, 900);
-            var ambRI = ambGo.AddComponent<RawImage>();
-            ambRI.texture = GlowTex(128);
-            ambRI.color   = new Color(0.824f, 0.678f, 0.384f, 0.06f);
-            ambRI.raycastTarget = false;
+            // ── Figura e detektivit ──
+            // Imazhi vjen nga Assets/Alibi/Resources/detektivi.png dhe ngarkohet me
+            // emer (Resources.Load), jo me referencë në skenë — keshtu nuk ka nevoje
+            // per .meta me GUID te perbashket dhe nuk prishet kur nderrohet makina.
+            // Nese skedari mungon, kthehemi te silueta e gjeneruar ne kod, qe menyja
+            // te mos mbetet bosh.
+            var art = Resources.Load<Texture2D>("detektivi");
 
-            // Silueta e detektivit (polygon fill + rim light)
             var detGo = new GameObject("detective");
             detGo.transform.SetParent(box, false);
             var detR = detGo.AddComponent<RectTransform>();
-            detR.anchorMin = new Vector2(0.02f, 0f);
-            detR.anchorMax = new Vector2(0.92f, 1f);
-            detR.offsetMin = detR.offsetMax = Vector2.zero;
             var detRI = detGo.AddComponent<RawImage>();
-            detRI.texture = DetectiveSilhouetteTex(512);
             detRI.raycastTarget = false;
 
-            // Lupa (SDF) — pozicionohet ne nivelin e fytyres
-            var glassGo = new GameObject("glass");
-            glassGo.transform.SetParent(box, false);
-            var glassR = glassGo.AddComponent<RectTransform>();
-            glassR.anchorMin = glassR.anchorMax = new Vector2(0.72f, 0.78f);
-            glassR.sizeDelta = new Vector2(240, 240);
-            var glassRI = glassGo.AddComponent<RawImage>();
-            glassRI.texture = MagnifyingGlassTex(256);
-            glassRI.raycastTarget = false;
+            if (art != null)
+            {
+                detRI.texture = art;
+                // Ruhet raporti i imazhit (810x1080) — pa shtrirje.
+                // Raporti i vertete i burimit (864x1152 = 0.75). NUK e marrim nga
+                // art.width/art.height: Unity e rimodelon jo-fuqi-dyshe ne 1024x1024
+                // (katror) kur e importon, e kjo e bente figuren te trashe. Rrethi
+                // 0.75 i fiksuar e shtrin teksturen katrore mbrapsht ne formen e drejte.
+                const float srcAspect = 3f / 4f;
+                float hRef = 1080f;
+                float wRef = hRef * srcAspect;
+                detR.anchorMin = detR.anchorMax = new Vector2(0.47f, 0.5f);
+                detR.sizeDelta = new Vector2(wRef, hRef);
+            }
+            else
+            {
+                detRI.texture = DetectiveSilhouetteTex(512);
+                detR.anchorMin = new Vector2(0.02f, 0f);
+                detR.anchorMax = new Vector2(0.92f, 1f);
+                detR.offsetMin = detR.offsetMax = Vector2.zero;
+            }
 
-            // Glow i lentet (animohet)
-            var glowGo = new GameObject("lens_glow");
+            // ── Shkelqimi qe pulson, prapa supeve ──
+            // (_lensGlow animohet ne Update; emri i mbetur nga lupa e vjeter.)
+            var glowGo = new GameObject("rim_spark");
             glowGo.transform.SetParent(box, false);
             var glowR = glowGo.AddComponent<RectTransform>();
-            glowR.anchorMin = glowR.anchorMax = new Vector2(0.72f, 0.78f);
-            glowR.sizeDelta = new Vector2(240, 240);
+            glowR.anchorMin = glowR.anchorMax = new Vector2(0.470f, 0.790f);
+            glowR.sizeDelta = new Vector2(300, 300);
             _lensGlow           = glowGo.AddComponent<RawImage>();
-            _lensGlow.texture   = LensGlowTex(256);
-            _lensGlow.color     = Theme.WithAlpha(Theme.Gold, 0.22f);
+            _lensGlow.texture   = GlowTex(128);
+            _lensGlow.color     = Theme.WithAlpha(Theme.Gold, 0.10f);
             _lensGlow.raycastTarget = false;
+            glowGo.transform.SetAsFirstSibling();   // prapa figures
         }
 
         // ==============================================================
         //  PANELI MAJTAS — TITULLI + BUTONAT
         // ==============================================================
+
+        // ==============================================================
+        //  PALETA — marre nga drita qe bie mbi detektivin ne imazh
+        // ==============================================================
+        // Keto shtate ngjyra jane mesataret e pikselave te ndricuar te
+        // detektivi.png, te ndara sipas ndricimit. Gjithe menyja del prej tyre,
+        // qe teksti dhe butonat te jene nje gje e vetme me skenen.
+
+        static readonly Color LightPeak   = Theme.Hex("#FEF5E2");   // shkelqim max
+        static readonly Color LightBright = Theme.Hex("#F4DFB6");   // shkelqim
+        static readonly Color LightMid    = Theme.Hex("#E4BD87");   // mes-lart
+        static readonly Color LightWarm   = Theme.Hex("#CBA16D");   // mes
+        static readonly Color LightDim    = Theme.Hex("#886D4E");   // mes-poshte
+        static readonly Color ShadeWarm   = Theme.Hex("#5A4A39");   // hije e ngrohte
+        static readonly Color ShadeDeep   = Theme.Hex("#362B1E");   // hije e thelle
 
         void BuildLeft(RectTransform parent)
         {
@@ -270,7 +317,19 @@ namespace Alibi.Unity
             shadowTxt.verticalOverflow   = VerticalWrapMode.Overflow;
             shadowTxt.raycastTarget = false;
 
-            // ── ALIBI — titulli kryesor ──
+            // ── Shkelqim i bute ari prapa titullit ──
+            var tGlowGo = new GameObject("title_glow");
+            tGlowGo.transform.SetParent(left, false);
+            var tGlowR = tGlowGo.AddComponent<RectTransform>();
+            tGlowR.anchorMin = tGlowR.anchorMax = new Vector2(0.44f, 0.80f);
+            // Me i gjere dhe me i zbehte se me pare: keshtu del si shkelqim, jo njolle.
+            tGlowR.sizeDelta = new Vector2(1020, 540);
+            var tGlowRI = tGlowGo.AddComponent<RawImage>();
+            tGlowRI.texture = GlowTex(128);
+            tGlowRI.color   = Theme.WithAlpha(LightMid, 0.085f);
+            tGlowRI.raycastTarget = false;
+
+            // ── ALIBI — titulli kryesor, me gradient ari ──
             var titleGo = new GameObject("title");
             titleGo.transform.SetParent(left, false);
             var titleR = titleGo.AddComponent<RectTransform>();
@@ -282,26 +341,36 @@ namespace Alibi.Unity
             titleTxt.text       = "A L I B I";
             titleTxt.font       = Theme.Serif;
             titleTxt.fontSize   = 148;
-            titleTxt.color      = Theme.Parchment;
+            titleTxt.fontStyle  = FontStyle.Bold;
+            // E bardhe: ngjyrat i jep UiGradient, e Text.color shumezohet mbi to.
+            titleTxt.color      = Color.white;
             titleTxt.alignment  = TextAnchor.LowerLeft;
             titleTxt.horizontalOverflow = HorizontalWrapMode.Overflow;
             titleTxt.verticalOverflow   = VerticalWrapMode.Overflow;
 
-            // Vije ari nen titull
-            var line = SolidRect(left, "gold_line", Theme.Gold);
-            line.anchorMin = new Vector2(0.12f, 0.660f);
-            line.anchorMax = new Vector2(0.56f, 0.666f);
+            // Gradient nga tonet me te ndritshme te drites.
+            var grad = titleGo.AddComponent<UiGradient>();
+            grad.Stops = new Color32[] {
+                LightPeak, LightBright, LightMid, LightBright
+            };
+            grad.Offsets = new float[] { 0f, 0.40f, 0.80f, 1f };
+
+            // Vije nen titull, me diamante ne skaje
+            var goldLine = LightMid;
+
+            var line = SolidRect(left, "gold_line", goldLine);
+            line.anchorMin = new Vector2(0.135f, 0.6605f);
+            line.anchorMax = new Vector2(0.545f, 0.6645f);
             line.offsetMin = line.offsetMax = Vector2.zero;
 
-            // Diamante dekorative ne skajet e vijes
-            var dL = SolidRect(left, "dL", Theme.Gold);
-            dL.anchorMin = dL.anchorMax = new Vector2(0.115f, 0.663f);
-            dL.sizeDelta = new Vector2(8, 8);
+            var dL = SolidRect(left, "dL", goldLine);
+            dL.anchorMin = dL.anchorMax = new Vector2(0.135f, 0.6625f);
+            dL.sizeDelta = new Vector2(9, 9);
             dL.localEulerAngles = new Vector3(0, 0, 45);
 
-            var dR = SolidRect(left, "dR", Theme.Gold);
-            dR.anchorMin = dR.anchorMax = new Vector2(0.565f, 0.663f);
-            dR.sizeDelta = new Vector2(8, 8);
+            var dR = SolidRect(left, "dR", goldLine);
+            dR.anchorMin = dR.anchorMax = new Vector2(0.545f, 0.6625f);
+            dR.sizeDelta = new Vector2(9, 9);
             dR.localEulerAngles = new Vector3(0, 0, 45);
 
             // ── BUTONAT (me te mdhaja, font me bold) ──
@@ -327,9 +396,11 @@ namespace Alibi.Unity
             if (!FTUEController.TutorialDone && AlibiFlow.NextCard() == 1) FTUEController.StartMenu();
         }
 
-        // ── Nje buton i vetem (i madh, me kornize ari) ──
+        // ── Nje buton i vetem: sfond me gradient, kornize ari, qoshe te zbukuruara ──
         void BuildButton(RectTransform parent, string label, float yTop, float h, int idx)
         {
+            EnsureButtonSprites();
+
             var go = new GameObject("btn_" + idx);
             go.transform.SetParent(parent, false);
 
@@ -338,25 +409,11 @@ namespace Alibi.Unity
             rt.anchorMax = new Vector2(0.92f, yTop);
             rt.offsetMin = rt.offsetMax = Vector2.zero;
 
-            // ── Korniza e arte (outline) ──
-            var border       = go.AddComponent<Image>();
-            border.sprite    = Theme.Rounded(20);
-            border.type      = Image.Type.Sliced;
-            border.color     = Theme.WithAlpha(Theme.Gold, 0.7f);
-
-            // ── Sfondi i erret brenda (me padding 2px per kornize) ──
-            var inner = new GameObject("inner");
-            inner.transform.SetParent(rt, false);
-            var innerR = inner.AddComponent<RectTransform>();
-            innerR.anchorMin = Vector2.zero;
-            innerR.anchorMax = Vector2.one;
-            innerR.offsetMin = new Vector2(2, 2);
-            innerR.offsetMax = new Vector2(-2, -2);
-            var innerBg       = inner.AddComponent<Image>();
-            innerBg.sprite    = Theme.Rounded(20);
-            innerBg.type      = Image.Type.Sliced;
-            innerBg.color     = new Color(0.06f, 0.06f, 0.08f, 0.96f);
-            innerBg.raycastTarget = false;
+            // Nje teksture e vetme per gjendje — kornizen, sfondin dhe qoshet
+            // i ka brenda, keshtu nuk duhen me dy Image te mbivendosura.
+            var bg    = go.AddComponent<Image>();
+            bg.sprite = _btnNormal;
+            bg.type   = Image.Type.Simple;
 
             var labGo = new GameObject("lbl");
             labGo.transform.SetParent(rt, false);
@@ -368,21 +425,129 @@ namespace Alibi.Unity
             var txt       = labGo.AddComponent<Text>();
             txt.text      = label;
             txt.font      = Theme.Serif;
-            txt.fontSize  = 28;                   // me e madhe
-            txt.color     = Theme.Parchment;
+            txt.fontSize  = 26;
+            // Kontrast i larte mbi sfondin e ri: ~8:1 kundrejt mesit te gradientit.
+            txt.color     = LightBright;
             txt.alignment = TextAnchor.MiddleLeft;
+            txt.raycastTarget = false;
 
-            var btn  = go.AddComponent<Button>();
-            var cols = btn.colors;
-            cols.normalColor      = Color.white;
-            cols.highlightedColor = new Color(0.85f, 0.78f, 0.55f, 0.18f);
-            cols.pressedColor     = new Color(0.85f, 0.78f, 0.55f, 0.35f);
-            cols.fadeDuration     = 0.12f;
-            btn.colors = cols;
+            var btn = go.AddComponent<Button>();
+            btn.targetGraphic = bg;
+            btn.transition    = Selectable.Transition.SpriteSwap;
+            var st = new SpriteState();
+            st.highlightedSprite = _btnHover;
+            st.pressedSprite     = _btnPressed;
+            st.selectedSprite    = _btnNormal;
+            st.disabledSprite    = _btnNormal;
+            btn.spriteState = st;
 
             int i = idx;
             btn.onClick.AddListener(() => OnClick(i));
             if (idx == 0) FTUEController.Register("menu_continue", rt);
+        }
+
+        // ==============================================================
+        //  TEKSTURAT E BUTONAVE
+        // ==============================================================
+
+        static Sprite _btnNormal, _btnHover, _btnPressed;
+
+        // Butonat e menyse jane te njejte ne madhesi, prandaj tri tekstura mjaftojne
+        // per te gjithe. Madhesia eshte ajo reale ne rezolucionin 1920x1080:
+        // paneli majtas 0.42*1920, butoni 0.12-0.92 i tij, lartesia 0.078*1080.
+        static void EnsureButtonSprites()
+        {
+            if (_btnNormal != null) return;
+
+            const int W = 645, H = 84, R = 14;
+
+            // Sfondi: hija e ngrohte → hija e thelle e drites.
+            // Korniza: tonet e mesme. Hover-i ngjitet nje shkalle lart ne te dyja.
+            _btnNormal = ButtonSprite(W, H, R,
+                ShadeWarm, Theme.Hex("#231C14"),
+                LightWarm, LightDim);
+
+            _btnHover = ButtonSprite(W, H, R,
+                Theme.Hex("#6E5A44"), Theme.Hex("#30261B"),
+                LightBright, LightWarm);
+
+            _btnPressed = ButtonSprite(W, H, R,
+                Theme.Hex("#3F3327"), Theme.Hex("#18120D"),
+                LightDim, ShadeWarm);
+        }
+
+        /// <summary>
+        /// Drejtkendesh me qoshe te rrumbullakta: sfond me gradient vertikal,
+        /// kornize ari me gradient diagonal dhe kater trekendesha ne qoshe.
+        /// </summary>
+        static Sprite ButtonSprite(int w, int h, int r,
+                                   Color32 bgTop, Color32 bgBot,
+                                   Color32 goldA, Color32 goldB)
+        {
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            var px  = new Color32[w * h];
+
+            float hw = w * 0.5f, hh = h * 0.5f;
+            const float Border = 2.2f;
+            const int   Orn    = 13;      // gjatesia e trekendeshit ne qoshe
+            Color32 ornCol = LightWarm;
+
+            for (int y = 0; y < h; y++)
+            {
+                float fy = y + 0.5f;
+                for (int x = 0; x < w; x++)
+                {
+                    float fx = x + 0.5f;
+
+                    // distanca e drejtkendeshit me qoshe (negative = brenda)
+                    float qx = Mathf.Abs(fx - hw) - (hw - r);
+                    float qy = Mathf.Abs(fy - hh) - (hh - r);
+                    float ox = Mathf.Max(qx, 0f), oy = Mathf.Max(qy, 0f);
+                    float d  = Mathf.Sqrt(ox * ox + oy * oy)
+                             + Mathf.Min(Mathf.Max(qx, qy), 0f) - r;
+
+                    float a = Mathf.Clamp01(0.5f - d);     // buze te buta
+                    if (a <= 0.004f) continue;
+
+                    Color32 c;
+                    if (d > -Border)
+                    {
+                        float t = ((fx / w) + (1f - fy / h)) * 0.5f;   // 45 grade
+                        c = Color32.Lerp(goldA, goldB, t);
+                    }
+                    else
+                    {
+                        c = Color32.Lerp(bgBot, bgTop, fy / h);
+                    }
+
+                    if (InOrnament(fx, fy, w, h, Orn))
+                        c = Color32.Lerp(c, ornCol, 0.47f);
+
+                    c.a = (byte)(a * 255f);
+                    px[y * w + x] = c;
+                }
+            }
+
+            tex.SetPixels32(px);
+            tex.Apply(false, true);
+            tex.filterMode = FilterMode.Bilinear;
+            tex.wrapMode   = TextureWrapMode.Clamp;
+
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f),
+                                 100f, 0, SpriteMeshType.FullRect);
+        }
+
+        // Trekendeshat e vegjel ne te kater qoshet.
+        static bool InOrnament(float x, float y, int w, int h, int s)
+        {
+            const float M = 3f;
+            float l = x - M, rr = (w - M) - x;
+            float b = y - M, t  = (h - M) - y;
+            if (l >= 0 && b >= 0 && l + b < s) return true;
+            if (rr >= 0 && b >= 0 && rr + b < s) return true;
+            if (l >= 0 && t >= 0 && l + t < s) return true;
+            if (rr >= 0 && t >= 0 && rr + t < s) return true;
+            return false;
         }
 
         // ==============================================================
@@ -501,6 +666,9 @@ namespace Alibi.Unity
         void BuildLevelCard(RectTransform parent, float cx, float cy,
                             float w, float h, string title, int card)
         {
+            // Kycja perdor logjiken qe eshte tashme ne AlibiFlow — mos shkruaj te re.
+            bool unlocked = AlibiFlow.CardUnlocked(card);
+
             var go = new GameObject("card_" + card);
             go.transform.SetParent(parent, false);
             var rt = go.AddComponent<RectTransform>();
@@ -512,7 +680,7 @@ namespace Alibi.Unity
             var border       = go.AddComponent<Image>();
             border.sprite    = Theme.Rounded(20);
             border.type      = Image.Type.Sliced;
-            border.color     = Theme.WithAlpha(Theme.Gold, 0.6f);
+            border.color     = Theme.WithAlpha(Theme.Gold, unlocked ? 0.6f : 0.16f);
 
             // ── Sfond i erret brenda ──
             var inner = new GameObject("inner");
@@ -536,7 +704,7 @@ namespace Alibi.Unity
             iconR.sizeDelta = new Vector2(64, 64);
             var iconRI = iconGo.AddComponent<RawImage>();
             iconRI.texture = MagnifyingGlassTex(128);
-            iconRI.color   = Theme.WithAlpha(Theme.Gold, 0.35f);
+            iconRI.color   = Theme.WithAlpha(Theme.Gold, unlocked ? 0.35f : 0.10f);
             iconRI.raycastTarget = false;
 
             // ── Numri i kartes (i madh, qendror) ──
@@ -550,7 +718,7 @@ namespace Alibi.Unity
             numTxt.text      = card.ToString();
             numTxt.font      = Theme.Serif;
             numTxt.fontSize  = 72;
-            numTxt.color     = Theme.WithAlpha(Theme.Gold, 0.12f);
+            numTxt.color     = Theme.WithAlpha(Theme.Gold, unlocked ? 0.12f : 0.05f);
             numTxt.alignment = TextAnchor.MiddleCenter;
             numTxt.raycastTarget = false;
 
@@ -565,25 +733,69 @@ namespace Alibi.Unity
             tTxt.text      = title;
             tTxt.font      = Theme.Serif;
             tTxt.fontSize  = 34;
-            tTxt.color     = Theme.Parchment;
+            tTxt.color     = unlocked ? Theme.Parchment : Theme.Dim;
             tTxt.alignment = TextAnchor.MiddleCenter;
 
-            // ── Vije dekorative poshte ──
-            var cardLine = SolidRect(rt, "cline", Theme.WithAlpha(Theme.Gold, 0.3f));
-            cardLine.anchorMin = new Vector2(0.2f, 0.08f);
-            cardLine.anchorMax = new Vector2(0.8f, 0.09f);
-            cardLine.offsetMin = cardLine.offsetMax = Vector2.zero;
+            if (unlocked)
+            {
+                // ── Vije dekorative poshte ──
+                var cardLine = SolidRect(rt, "cline", Theme.WithAlpha(Theme.Gold, 0.3f));
+                cardLine.anchorMin = new Vector2(0.2f, 0.08f);
+                cardLine.anchorMax = new Vector2(0.8f, 0.09f);
+                cardLine.offsetMin = cardLine.offsetMax = Vector2.zero;
+            }
+            else
+            {
+                // ── Shenja e kycjes + kushti per ta hapur ──
+                var lkGo = new GameObject("locked");
+                lkGo.transform.SetParent(rt, false);
+                var lkR = lkGo.AddComponent<RectTransform>();
+                lkR.anchorMin = new Vector2(0.05f, 0.02f);
+                lkR.anchorMax = new Vector2(0.95f, 0.11f);
+                lkR.offsetMin = lkR.offsetMax = Vector2.zero;
+                var lkTxt       = lkGo.AddComponent<Text>();
+                lkTxt.text      = "Mbaro Kartën " + (card - 1);
+                lkTxt.font      = Theme.Mono;
+                lkTxt.fontSize  = 13;
+                lkTxt.color     = Theme.Dim;
+                lkTxt.alignment = TextAnchor.MiddleCenter;
+                lkTxt.raycastTarget = false;
+
+                var kyGo = new GameObject("lockmark");
+                kyGo.transform.SetParent(rt, false);
+                var kyR = kyGo.AddComponent<RectTransform>();
+                kyR.anchorMin = new Vector2(0.05f, 0.80f);
+                kyR.anchorMax = new Vector2(0.95f, 0.92f);
+                kyR.offsetMin = kyR.offsetMax = Vector2.zero;
+                var kyTxt       = kyGo.AddComponent<Text>();
+                kyTxt.text      = "E KYÇUR";
+                kyTxt.font      = Theme.Mono;
+                kyTxt.fontSize  = 14;
+                kyTxt.color     = Theme.WithAlpha(Theme.Gold, 0.45f);
+                kyTxt.alignment = TextAnchor.MiddleCenter;
+                kyTxt.raycastTarget = false;
+            }
 
             var btn  = go.AddComponent<Button>();
             var cols = btn.colors;
             cols.normalColor      = Color.white;
             cols.highlightedColor = new Color(0.85f, 0.78f, 0.55f, 0.18f);
             cols.pressedColor     = new Color(0.85f, 0.78f, 0.55f, 0.35f);
+            cols.disabledColor    = Color.white;
             cols.fadeDuration     = 0.12f;
             btn.colors = cols;
 
-            int c = card;
-            btn.onClick.AddListener(() => StartCard(c));
+            if (unlocked)
+            {
+                int c = card;
+                btn.onClick.AddListener(() => StartCard(c));
+            }
+            else
+            {
+                // Klikimi nuk ben asgje — karta hapet vetem kur mbaron e meparshmja.
+                btn.interactable = false;
+            }
+
             // FTUE: regjistro karten e pare per spotlight
             if (card == 1) FTUEController.Register("menu_card1", rt);
         }
@@ -718,251 +930,122 @@ namespace Alibi.Unity
 
         /// <summary>
         /// Profili i detektivit si poligon (koordinata 0-1, y=0 poshte).
-        /// Fedora, kapuc i larte, pallto, hundë e dale — stil noir.
+        /// Figura pa fytyre, e pare nga shpina, e kthyer nga drita: fedora,
+        /// pallto e gjate, kembet ne ecje. Mbushet krejt e zeze — drita vjen
+        /// nga prapa (shih ambient_glow + BuildLightRays), keshtu qe duket
+        /// vetem hija. Kontur i gjurmuar, 106 pika.
         /// </summary>
         static Vector2[] DetectiveProfile()
         {
             return new Vector2[] {
-                // ═══ MAJË E STREHËS SË KAPELËS (djathtas) ═══
-                new Vector2(0.73f, 0.825f),
-                // Streha lart
-                new Vector2(0.69f, 0.838f),
-                new Vector2(0.63f, 0.845f),
-                new Vector2(0.57f, 0.848f),
-                // Kurorë lart
-                new Vector2(0.55f, 0.86f),
-                new Vector2(0.53f, 0.89f),
-                new Vector2(0.51f, 0.925f),
-                // Maja e kapelës
-                new Vector2(0.47f, 0.95f),
-                new Vector2(0.41f, 0.958f),
-                new Vector2(0.36f, 0.952f),
-                // Kurorë prapa
-                new Vector2(0.33f, 0.935f),
-                new Vector2(0.30f, 0.90f),
-                new Vector2(0.28f, 0.865f),
-                // Streha prapa
-                new Vector2(0.26f, 0.848f),
-                new Vector2(0.23f, 0.838f),
-                new Vector2(0.21f, 0.828f),
-                // ═══ PRAPA KOKËS ═══
-                new Vector2(0.25f, 0.812f),
-                new Vector2(0.29f, 0.792f),
-                new Vector2(0.31f, 0.76f),
-                new Vector2(0.32f, 0.73f),
-                // ═══ QAFË ═══
-                new Vector2(0.325f, 0.695f),
-                new Vector2(0.32f, 0.665f),
-                // ═══ JAKA PRAPA (e ngritur lart) ═══
-                new Vector2(0.30f, 0.645f),
-                new Vector2(0.27f, 0.625f),
-                new Vector2(0.24f, 0.61f),
-                // ═══ SUP ═══
-                new Vector2(0.20f, 0.595f),
-                new Vector2(0.17f, 0.58f),
-                // ═══ SHPINA E PALLTOSË ═══
-                new Vector2(0.15f, 0.54f),
-                new Vector2(0.14f, 0.48f),
-                new Vector2(0.135f, 0.40f),
-                new Vector2(0.135f, 0.30f),
-                new Vector2(0.14f, 0.20f),
-                new Vector2(0.15f, 0.14f),
-                // ═══ FUNDI I PALLTOSË ═══
-                new Vector2(0.17f, 0.08f),
-                new Vector2(0.20f, 0.05f),
-                // ═══ BAZA ═══
-                new Vector2(0.57f, 0.05f),
-                new Vector2(0.60f, 0.08f),
-                // ═══ PARA E PALLTOSË (lart) ═══
-                new Vector2(0.58f, 0.16f),
-                new Vector2(0.57f, 0.26f),
-                new Vector2(0.56f, 0.36f),
-                new Vector2(0.555f, 0.44f),
-                new Vector2(0.55f, 0.52f),
-                // ═══ REVERE ═══
-                new Vector2(0.54f, 0.57f),
-                new Vector2(0.53f, 0.61f),
-                // ═══ JAKA PARA (e ngritur lart — stil detektivi) ═══
-                new Vector2(0.55f, 0.64f),
-                new Vector2(0.57f, 0.665f),
-                // ═══ MJEKRA ═══
-                new Vector2(0.59f, 0.695f),
-                new Vector2(0.61f, 0.715f),
-                // ═══ NOFULL ═══
-                new Vector2(0.63f, 0.735f),
-                new Vector2(0.65f, 0.75f),
-                // ═══ FAQE ═══
-                new Vector2(0.66f, 0.765f),
-                // ═══ HUNDË ═══
-                new Vector2(0.68f, 0.785f),
-                new Vector2(0.71f, 0.805f),
-                new Vector2(0.72f, 0.815f),   // maja e hundës
-                // ═══ KTHEHU TE STREHA ═══
-                new Vector2(0.70f, 0.82f),
+                new Vector2(0.5397f, 0.9450f), new Vector2(0.5291f, 0.9450f), new Vector2(0.5000f, 0.9384f), new Vector2(0.4709f, 0.9371f),
+                new Vector2(0.4642f, 0.9304f), new Vector2(0.4656f, 0.8814f), new Vector2(0.4338f, 0.8814f), new Vector2(0.4285f, 0.8788f),
+                new Vector2(0.4285f, 0.8735f), new Vector2(0.4338f, 0.8682f), new Vector2(0.4642f, 0.8602f), new Vector2(0.4735f, 0.8390f),
+                new Vector2(0.4735f, 0.8285f), new Vector2(0.4669f, 0.8192f), new Vector2(0.4497f, 0.8046f), new Vector2(0.3888f, 0.7794f),
+                new Vector2(0.3782f, 0.7728f), new Vector2(0.3742f, 0.7636f), new Vector2(0.3742f, 0.7490f), new Vector2(0.3676f, 0.7357f),
+                new Vector2(0.3689f, 0.7265f), new Vector2(0.3424f, 0.6377f), new Vector2(0.3397f, 0.6073f), new Vector2(0.3437f, 0.5967f),
+                new Vector2(0.3702f, 0.5490f), new Vector2(0.3821f, 0.5331f), new Vector2(0.4007f, 0.5159f), new Vector2(0.4007f, 0.5040f),
+                new Vector2(0.3954f, 0.4629f), new Vector2(0.3596f, 0.3371f), new Vector2(0.3411f, 0.2444f), new Vector2(0.4046f, 0.2431f),
+                new Vector2(0.4205f, 0.2391f), new Vector2(0.4325f, 0.2391f), new Vector2(0.4404f, 0.2033f), new Vector2(0.4391f, 0.1835f),
+                new Vector2(0.4444f, 0.1689f), new Vector2(0.4431f, 0.1490f), new Vector2(0.4378f, 0.1292f), new Vector2(0.4404f, 0.1159f),
+                new Vector2(0.4391f, 0.1053f), new Vector2(0.4457f, 0.0974f), new Vector2(0.4457f, 0.0868f), new Vector2(0.4391f, 0.0841f),
+                new Vector2(0.4364f, 0.0775f), new Vector2(0.4311f, 0.0762f), new Vector2(0.4020f, 0.0775f), new Vector2(0.3940f, 0.0749f),
+                new Vector2(0.3927f, 0.0696f), new Vector2(0.3861f, 0.0643f), new Vector2(0.3861f, 0.0550f), new Vector2(0.5318f, 0.0550f),
+                new Vector2(0.5318f, 0.0696f), new Vector2(0.5358f, 0.0881f), new Vector2(0.5569f, 0.1490f), new Vector2(0.5609f, 0.1954f),
+                new Vector2(0.5649f, 0.2192f), new Vector2(0.5715f, 0.2404f), new Vector2(0.5808f, 0.2417f), new Vector2(0.5901f, 0.2391f),
+                new Vector2(0.6086f, 0.2391f), new Vector2(0.6192f, 0.2431f), new Vector2(0.6205f, 0.2960f), new Vector2(0.6139f, 0.4311f),
+                new Vector2(0.6139f, 0.4854f), new Vector2(0.6165f, 0.4947f), new Vector2(0.6232f, 0.5013f), new Vector2(0.6377f, 0.4987f),
+                new Vector2(0.6444f, 0.5040f), new Vector2(0.6497f, 0.5146f), new Vector2(0.6550f, 0.5344f), new Vector2(0.6536f, 0.5583f),
+                new Vector2(0.6603f, 0.6046f), new Vector2(0.6603f, 0.6245f), new Vector2(0.6497f, 0.6881f), new Vector2(0.6483f, 0.7172f),
+                new Vector2(0.6417f, 0.7424f), new Vector2(0.6417f, 0.7569f), new Vector2(0.6364f, 0.7794f), new Vector2(0.6165f, 0.7900f),
+                new Vector2(0.5940f, 0.7980f), new Vector2(0.5914f, 0.7927f), new Vector2(0.5834f, 0.7914f), new Vector2(0.5768f, 0.7861f),
+                new Vector2(0.5715f, 0.7861f), new Vector2(0.5675f, 0.7900f), new Vector2(0.5569f, 0.7900f), new Vector2(0.5530f, 0.7967f),
+                new Vector2(0.5464f, 0.7980f), new Vector2(0.5450f, 0.8086f), new Vector2(0.5411f, 0.8099f), new Vector2(0.5411f, 0.8165f),
+                new Vector2(0.5384f, 0.8179f), new Vector2(0.5384f, 0.8443f), new Vector2(0.5490f, 0.8536f), new Vector2(0.5490f, 0.8602f),
+                new Vector2(0.5530f, 0.8616f), new Vector2(0.5530f, 0.8695f), new Vector2(0.5795f, 0.8854f), new Vector2(0.5914f, 0.9000f),
+                new Vector2(0.5914f, 0.9039f), new Vector2(0.5808f, 0.9039f), new Vector2(0.5596f, 0.8920f), new Vector2(0.5543f, 0.8920f),
+                new Vector2(0.5517f, 0.8973f), new Vector2(0.5464f, 0.9344f),
             };
         }
 
-        /// <summary>Ray-casting point-in-polygon test.</summary>
-        static bool PointInPoly(float px, float py, Vector2[] poly)
-        {
-            bool inside = false;
-            int n = poly.Length;
-            for (int i = 0, j = n - 1; i < n; j = i++)
-            {
-                float yi = poly[i].y, yj = poly[j].y;
-                if ((yi > py) != (yj > py))
-                {
-                    float xi = poly[i].x, xj = poly[j].x;
-                    if (px < xi + (py - yi) / (yj - yi) * (xj - xi))
-                        inside = !inside;
-                }
-            }
-            return inside;
-        }
-
         /// <summary>
-        /// Distanca nga pika (px,py) deri ne skajin me te afert
-        /// te poligonit. Kthen edhe piken me te afert (nearX, nearY).
-        /// </summary>
-        static float NearestEdgeDist(float px, float py, Vector2[] poly,
-                                      out float nearX, out float nearY)
-        {
-            float minSq = float.MaxValue;
-            nearX = px; nearY = py;
-            int n = poly.Length;
-
-            for (int i = 0, j = n - 1; i < n; j = i++)
-            {
-                float x1 = poly[j].x, y1 = poly[j].y;
-                float x2 = poly[i].x, y2 = poly[i].y;
-                float dx = x2 - x1, dy = y2 - y1;
-                float len2 = dx * dx + dy * dy;
-                float t = 0f;
-                if (len2 > 0.0001f)
-                    t = Mathf.Clamp01(((px - x1) * dx + (py - y1) * dy) / len2);
-                float projX = x1 + t * dx;
-                float projY = y1 + t * dy;
-                float dSq = (px - projX) * (px - projX) + (py - projY) * (py - projY);
-                if (dSq < minSq)
-                {
-                    minSq = dSq;
-                    nearX = projX;
-                    nearY = projY;
-                }
-            }
-
-            return Mathf.Sqrt(minSq);
-        }
-
-        /// <summary>
-        /// Gjeneron teksturën e siluetës me rim-light te arte per efekt 3D.
-        /// Polygon fill + ndricim direktiv nga djathtas/lart.
+        /// Gjeneron teksturen e siluetes: mbushje krejt e zeze, pa rim-light.
+        /// Drita vjen nga prapa figures, prandaj duhet vetem hija.
+        ///
+        /// Mbushja behet me scanline (kryqezime per rresht), jo me nje test
+        /// point-in-polygon per cdo piksel: me 106 brinje kjo e dyta do te ishte
+        /// mbi 28 milione teste ne nisje. Keshtu jane ~217 mije.
+        /// Cdo rresht merr 4 nen-rreshta per buze te buta.
         /// </summary>
         static Texture2D DetectiveSilhouetteTex(int size)
         {
-            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
-            var pixels = new Color[size * size];
+            var tex  = new Texture2D(size, size, TextureFormat.RGBA32, false);
             var poly = DetectiveProfile();
-            float s = size;
-            float invS = 1f / s;
+            int n    = poly.Length;
+            var px   = new Color32[size * size];   // zero = transparente
 
-            // Parametra ndricimi
-            float rimWidth = 0.028f;    // gjeresia e rim-light (normalizuar)
-            float goldR = 0.824f, goldG = 0.678f, goldB = 0.384f;
+            const int Sub = 4;                      // nen-rreshta per anti-alias
+            float subW = 1f / Sub;
+            var cov = new float[size];              // mbulimi i rreshtit aktual
+            var xs  = new float[64];                // kryqezimet e nje nen-rreshti
 
-            for (int py = 0; py < size; py++)
+            for (int row = 0; row < size; row++)
             {
-                for (int px = 0; px < size; px++)
+                System.Array.Clear(cov, 0, size);
+
+                for (int sub = 0; sub < Sub; sub++)
                 {
-                    float nx = (px + 0.5f) * invS;
-                    float ny = (py + 0.5f) * invS;
+                    float y = (row + (sub + 0.5f) * subW) / size;
 
-                    // Kontrollo bbox per shpejtesi
-                    if (nx < 0.12f || nx > 0.74f || ny < 0.04f || ny > 0.97f)
-                        continue;
-
-                    if (!PointInPoly(nx, ny, poly))
-                        continue;
-
-                    // ── BRENDA SILUETËS ──
-                    float nrX, nrY;
-                    float eDist = NearestEdgeDist(nx, ny, poly, out nrX, out nrY);
-
-                    // Ngjyre baze: gri shume i erret me nuancë blu
-                    float bR = 0.052f, bG = 0.052f, bB = 0.068f;
-
-                    // ── RIM LIGHT (dritë nga djathtas + lart) ──
-                    if (eDist < rimWidth)
+                    int cnt = 0;
+                    for (int i = 0, j = n - 1; i < n; j = i++)
                     {
-                        float rimStr = 1f - eDist / rimWidth;
-                        rimStr *= rimStr; // falloff kuadratik
-
-                        // Drejtimi: nga pikseli drejt skajit (jashtë)
-                        float dLen = Mathf.Max(eDist, 0.0005f);
-                        float outX = (nrX - nx) / dLen;
-                        float outY = (nrY - ny) / dLen;
-
-                        // Drita vjen nga djathtas (0.7) + pak lart (0.3)
-                        float lightDot = outX * 0.7f + outY * 0.3f;
-                        lightDot = Mathf.Clamp01(lightDot);
-
-                        float rimI = rimStr * lightDot * 0.7f;
-
-                        bR += goldR * rimI;
-                        bG += goldG * rimI;
-                        bB += goldB * rimI;
-
-                        // Dritë sekondare (fill) nga majtas — shumë e lehtë, blu
-                        float fillDot = Mathf.Clamp01(-outX * 0.3f - outY * 0.1f);
-                        float fillI = rimStr * fillDot * 0.06f;
-                        bR += 0.3f * fillI;
-                        bG += 0.4f * fillI;
-                        bB += 0.7f * fillI;
+                        float yi = poly[i].y, yj = poly[j].y;
+                        if ((yi > y) == (yj > y)) continue;      // brinja nuk e pret
+                        float t = (y - yi) / (yj - yi);
+                        if (cnt < xs.Length) xs[cnt++] = poly[i].x + t * (poly[j].x - poly[i].x);
                     }
+                    if (cnt < 2) continue;
 
-                    // ── BREZI I KAPELËS (shirit pak me i erret) ──
-                    if (ny > 0.842f && ny < 0.858f)
-                    {
-                        // Vetem brenda zonës së kapelës (jo hundë/fytyrë)
-                        if (nx > 0.22f && nx < 0.70f)
-                        {
-                            bR *= 0.55f;
-                            bG *= 0.55f;
-                            bB *= 0.55f;
-                        }
-                    }
+                    System.Array.Sort(xs, 0, cnt);
+                    for (int k = 0; k + 1 < cnt; k += 2)
+                        AddSpan(cov, size, xs[k], xs[k + 1], subW);
+                }
 
-                    // ── SHKËLQIM I SYRIT (çarje e artë eliptike) ──
-                    float eyeX = 0.645f, eyeY = 0.792f;
-                    float edx = (nx - eyeX) / 0.016f;
-                    float edy = (ny - eyeY) / 0.004f;
-                    float eyeD = edx * edx + edy * edy;
-                    if (eyeD < 1f)
-                    {
-                        float eyeStr = (1f - eyeD);
-                        eyeStr = eyeStr * eyeStr * 0.45f;
-                        bR += goldR * eyeStr;
-                        bG += goldG * eyeStr;
-                        bB += goldB * eyeStr;
-                    }
-
-                    // Anti-alias ne skaj (1px feather)
-                    float edgePx = eDist * s;
-                    float alpha = Mathf.Clamp01(edgePx * 1.5f);
-
-                    pixels[py * size + px] = new Color(
-                        Mathf.Min(bR, 1f),
-                        Mathf.Min(bG, 1f),
-                        Mathf.Min(bB, 1f),
-                        alpha
-                    );
+                int baseIdx = row * size;
+                for (int x = 0; x < size; x++)
+                {
+                    float a = cov[x];
+                    if (a <= 0.004f) continue;
+                    if (a > 1f) a = 1f;
+                    // Hije: praktikisht e zeze, me nje gjurme blu qe te mos duket vrime.
+                    px[baseIdx + x] = new Color32(2, 2, 6, (byte)(a * 255f));
                 }
             }
 
-            tex.SetPixels(pixels);
+            tex.SetPixels32(px);
             tex.Apply(false, true);
             tex.filterMode = FilterMode.Bilinear;
             return tex;
+        }
+
+        /// <summary>Shton mbulimin e nje segmenti [x0,x1] (0-1) ne rreshtin cov.</summary>
+        static void AddSpan(float[] cov, int size, float x0, float x1, float w)
+        {
+            if (x1 <= x0) return;
+            float fx0 = x0 * size, fx1 = x1 * size;
+            if (fx1 <= 0f || fx0 >= size) return;
+            if (fx0 < 0f) fx0 = 0f;
+            if (fx1 > size) fx1 = size;
+
+            int i0 = (int)fx0, i1 = (int)fx1;
+            if (i0 >= size) i0 = size - 1;
+            if (i1 >= size) i1 = size - 1;
+
+            if (i0 == i1) { cov[i0] += (fx1 - fx0) * w; return; }
+            cov[i0] += (i0 + 1 - fx0) * w;
+            for (int i = i0 + 1; i < i1; i++) cov[i] += w;
+            cov[i1] += (fx1 - i1) * w;
         }
 
         // ==============================================================

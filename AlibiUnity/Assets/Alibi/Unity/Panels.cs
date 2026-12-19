@@ -571,15 +571,15 @@ namespace Alibi.Unity
             iy += Panels.Paragraph(root, truth.ToString(), Theme.Sans, 15, Theme.ParchInk, pad, iy, iw) + 6;
             FTUEController.Register("result_truth", Area(root, "TruthArea", pad, truthY, iw, iy - truthY));
             iy += Panels.Paragraph(root, "Pozicionet e vërteta janë tani në vilë. Lëviz kohën për t'i parë orë pas ore. 3 yje deri në par+1 · 2 yje deri në par+3 · 1 yll më shumë.", Theme.Sans, 13, Theme.ParchMuted, pad, iy, iw) + 12;
-            var retry = UI.Button(root, "Provo përsëri · seed " + C.Seed, BtnStyle.Parchment, gm.Restart, 16, 10);
-            UI.Place(retry.Rect, pad, iy, 250, 48);
+            var retry = UI.Button(root, "Provo përsëri", BtnStyle.Parchment, gm.Restart, 16, 10);
+            UI.Place(retry.Rect, pad, iy, 170, 48);
             string nextLabel = won && C.CardNumber > 0 && StoryData.AfterCard(C.CardNumber) != null
                 ? "Vazhdo historinë ›"
                 : won && C.CardNumber > 0 && C.CardNumber < AlibiFlow.LastCard
                     ? "Karta " + (C.CardNumber + 1)
                     : "Menyja kryesore";
             var next = UI.Button(root, nextLabel, BtnStyle.ParchmentGhost, gm.AfterResult, 16, 10);
-            UI.Place(next.Rect, pad + 262, iy, 220, 48);
+            UI.Place(next.Rect, pad + 182, iy, 220, 48);
             FTUEController.Register("result_next", next.Rect);
             iy += 48 + 22;
             UI.Place(card.rectTransform, 0, y, w, iy);

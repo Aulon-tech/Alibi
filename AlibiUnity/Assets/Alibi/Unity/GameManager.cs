@@ -223,6 +223,9 @@ namespace Alibi.Unity
         void BuildUI()
         {
             canvas = AlibiFlow.CreateCanvas(transform, "GameCanvas", 10);
+            // Ora e rastit (mm:ss). Komponent i vetevetesishem me kanvasin e vet:
+            // nuk e prek BuildTopBar/BuildHud dhe e gjen vete sesionin.
+            if (GetComponent<CaseTimer>() == null) gameObject.AddComponent<CaseTimer>();
             var root = (RectTransform)canvas.transform;
 
             // === VILLA FRAME = FULL SCREEN ===
