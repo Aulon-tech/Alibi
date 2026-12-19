@@ -70,13 +70,30 @@ namespace Alibi.Unity
             return RoomTop(l) - l.Y;
         }
 
-        // Shkallët kryesore në SH: nga përdhesa (z0 + StairStart) deri te kati i parë (z0 + StairEnd).
+        // Shkallët kryesore në SH, në metra nga qoshja (X0, Z0) e kthinës. Një vend i vetëm për gjeometrinë,
+        // që hapat, sheshpushimi, parmakët dhe zbukurimet të mbeten të përputhura.
+        //   Gjerësia 0.5 e kthinës (ishte 0.6): korridor 3.0 m në secilën anë dhe sheshpushim 3.0 m lart.
+        //   Hapi i parë te 2.45 m (ishte 1.5): ~2.2 m para shkallëve deri te muri jugor dhe dera e bodrumit.
+        //   Gjatësia 0.615 e thellësisë (ishte 0.7): prapa shkallëve mbeten ~2.4 m si më parë.
         public const int StairSteps = 14;
-        public const float StairStart = 1.2f;
+        public const float StairWidthFactor = 0.5f;
+        public const float StairFirstStep = 2.45f;   // qendra e hapit të parë
+        public const float StairRunFactor = 0.615f;
+
+        public static float StairWidth(RoomLayout sh) { return sh.Width * StairWidthFactor; }
+        public static float StairStepDepth(RoomLayout sh) { return sh.Depth * StairRunFactor / StairSteps; }
+        // Skaji i përparmë i hapit të parë.
+        public static float StairStart(RoomLayout sh) { return StairFirstStep - StairStepDepth(sh) * 0.5f; }
+        // Skaji i pasmë i hapit të fundit.
         public static float StairEnd(RoomLayout sh)
         {
-            float stepDepth = sh.Depth * 0.7f / StairSteps;
-            return 1.5f + (StairSteps - 1) * stepDepth + stepDepth * 0.5f;
+            float stepDepth = StairStepDepth(sh);
+            return StairFirstStep + (StairSteps - 1) * stepDepth + stepDepth * 0.5f;
+        }
+        // Lartësia e shkallëve (mbi dyshemenë e kthinës) përballë pikës z (metra nga Z0).
+        public static float StairHeightAt(RoomLayout sh, float z)
+        {
+            return Mathf.Clamp01((z - StairFirstStep) / (sh.Depth * StairRunFactor)) * UpperFloor;
         }
 
         // Shkallët e bodrumit: zbresin nga dera SH–BO (z = Z1 e bodrumit) drejt jugut.
@@ -260,25 +277,37 @@ namespace Alibi.Unity
                     // Sheshpushimi dhe hapat ndertohen me poshte ne kete bllok. Nuk thirret
                     // BuildStairLanding: do te mbivendosej mbi to dhe do te krijonte z-fighting.
                     int numSteps = StairSteps;
-                    float stairWidth = l.Width * 0.6f;
-                    float stepDepth = l.Depth * 0.7f / numSteps;
+                    float stairWidth = StairWidth(l);
+                    float stepDepth = StairStepDepth(l);
                     float stepRise = UpperFloor / numSteps;
                     for (int s = 0; s < numSteps; s++)
                     {
                         float xPos = l.Center.x;
-                        float zPos = l.Z0 + 1.5f + s * stepDepth;
+                        float zPos = l.Z0 + StairFirstStep + s * stepDepth;
                         float yPos = s * stepRise + stepRise * 0.5f;
                         // Thellesia pak me e madhe se hapi: hapat mbulohen me njeri-tjetrin dhe
                         // nuk mbetet e çare ku lojtari bie nje kat poshte per nje frame.
                         Box(roomGo.transform, "Step" + s,
                             new Vector3(xPos, yPos, zPos),
                             new Vector3(stairWidth, stepRise, stepDepth * 1.06f), stepMat, true);
+
+                        // Mbështetje e padukshme nga dyshemeja deri nën hap: hapat qëndronin në ajër dhe
+                        // lojtari futej nën shkallë nga veriu e ngecte mes tyre.
+                        float under = yPos - stepRise * 0.5f;
+                        if (under > 0.05f)
+                        {
+                            // Emri nuk fillon me «Step»: CameraRig i njeh hapat e shkallëve sipas emrit.
+                            var support = Box(roomGo.transform, "StairSupport" + s,
+                                new Vector3(xPos, under * 0.5f, zPos),
+                                new Vector3(stairWidth, under, stepDepth * 1.06f), stepMat, true);
+                            support.GetComponent<Renderer>().enabled = false;
+                        }
                     }
 
                     // Sheshpushimi lart: lidh majen e shkalleve me deren e Korridorit ne murin perendimor.
                     // Pa te, maja e shkalleve del mbi boshllek dhe kati i siperm nuk arrihet.
                     // Fillon pak para skajit te hapit te fundit, qe te mos mbetet vrime ne mes.
-                    float topZ = l.Z0 + 1.5f + (numSteps - 1) * stepDepth + stepDepth * 0.3f;
+                    float topZ = l.Z0 + StairFirstStep + (numSteps - 1) * stepDepth + stepDepth * 0.3f;
                     if (l.Z1 - topZ > 0.2f)
                     {
                         Box(roomGo.transform, "LandingN",
@@ -296,7 +325,7 @@ namespace Alibi.Unity
                     float railH = 0.9f;
                     float railW = 0.06f;
                     float railLen = numSteps * stepDepth;
-                    float railCenterZ = l.Z0 + 1.5f + railLen * 0.5f;
+                    float railCenterZ = l.Z0 + StairFirstStep + railLen * 0.5f;
                     float railCenterY = UpperFloor * 0.5f + railH * 0.5f;
                     Box(roomGo.transform, "RailL",
                         new Vector3(l.Center.x - stairWidth * 0.5f - railW, railCenterY, railCenterZ),
@@ -851,9 +880,9 @@ namespace Alibi.Unity
         static void BuildStairLanding(Transform parent, RoomView rv, Material floorMat, Material railMat)
         {
             var l = rv.Layout;
-            float stairX0 = l.Center.x - l.Width * 0.3f;
-            float stairX1 = l.Center.x + l.Width * 0.3f;
-            float zLow = l.Z0 + StairStart;
+            float stairX0 = l.Center.x - StairWidth(l) * 0.5f;
+            float stairX1 = l.Center.x + StairWidth(l) * 0.5f;
+            float zLow = l.Z0 + StairStart(l);
             float zHigh = l.Z0 + StairEnd(l);
             float top = UpperFloor;
             float walkZ0 = l.Z0 + 0.85f * Scale; // pak para derës SH–KO (z0 + 1·Scale)

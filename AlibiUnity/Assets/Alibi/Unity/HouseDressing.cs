@@ -999,16 +999,18 @@ namespace Alibi.Unity
                 // Lantern on stand
                 Cyl("LanternPole", M("#2B2B2E"), 2.75f, 2.75f, 0f, 0.07f, 0.8f);
                 Ball("Lantern", kit.Glow("#FFC97A", 2f), 2.75f, 2.75f, 0.9f, 0.22f);
-                // Stair railing post
-                Cyl("RailPost1", M("#5B3F2A"), 1.3f, 0.5f, 0f, 0.06f, 0.5f, false);
-                Cyl("RailPost2", M("#5B3F2A"), 1.3f, 2.0f, 0f, 0.06f, 0.5f, false);
-                Cube("Railing", M("#5B3F2A"), 1.3f, 1.25f, 0.48f, 0.04f, 0.04f, 1.5f * PS / DS, false);
+                // Stair railing post — brenda gjurmës së shkallëve, që të mos dalë para hapit të parë
+                float railV0 = (MapBuilder.StairFirstStep + 0.3f) / PS;
+                Cyl("RailPost1", M("#5B3F2A"), 1.3f, railV0, 0f, 0.06f, 0.5f, false);
+                Cyl("RailPost2", M("#5B3F2A"), 1.3f, railV0 + 1.5f, 0f, 0.06f, 0.5f, false);
+                Cube("Railing", M("#5B3F2A"), 1.3f, railV0 + 0.75f, 0.48f, 0.04f, 0.04f, 1.5f * PS / DS, false);
                 // Wall paintings along staircase
                 WallPainting(2.5f, 0.08f, 0.4f, 0.22f, 0.18f, "#5B3F2A", "#3B5C8C");
                 WallPainting(2.5f, 0.08f, 0.7f, 0.2f, 0.16f, "#4A3320", "#6E4A2E");
-                // Small table with candle
-                Cube("StairTable", M("#5B3F2A"), 2.8f, 0.3f, 0f, 0.3f, 0.35f, 0.25f);
-                Candle(2.8f, 0.3f, 0.35f, "StairCandle");
+                // Small table with candle — nën sheshpushimin verior, jashtë rrugës për te shkallët
+                // (më parë ishte në cepin juglindor, aty ku lojtari kthehet drejt hapit të parë).
+                Cube("StairTable", M("#5B3F2A"), 0.3f, 2.7f, 0f, 0.3f, 0.35f, 0.25f);
+                Candle(0.3f, 2.7f, 0.35f, "StairCandle");
 
                 // --- Kthina eshte dy kate e larte: zbukurime qe ngjiten bashke me shkallet ---
                 float[] vs = { 0.7f, 1.5f, 2.3f };
@@ -1017,7 +1019,7 @@ namespace Alibi.Unity
                 for (int i = 0; i < vs.Length; i++)
                 {
                     // Lartesia e hapit perballe kesaj pike, ne metra mbi dyshemene e kthines.
-                    float h = (vs[i] * PS - 1.5f) * MapBuilder.UpperFloor / (l.Depth * 0.7f);
+                    float h = MapBuilder.StairHeightAt(l, vs[i] * PS);
                     // Piktura ne murin lindor, 1.1 m mbi hapin perballe tyre.
                     float y0 = (h + 1.1f) / DS;
                     Cube("StairArtFrame" + i, M(frames[i], 0.3f), 2.96f, vs[i], y0, 0.03f, 0.54f, 0.44f, false);
