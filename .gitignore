@@ -51,3 +51,5 @@ play/bin/
 play/obj/
 tools/**/bin/
 tools/**/obj/
+
+AlibiUnity/Data/
