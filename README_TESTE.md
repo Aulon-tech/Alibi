@@ -195,23 +195,6 @@ Asnje problem sigurie qe kerkon veprim. Gjetja e vetme per ta mbajtur shenim esh
 
 ---
 
-## Gjetje anesore: GDD nuk perputhet me kodin
-
-Gjate ndertimit te modelit per Test 2 dolen dy mosperputhje mes GDD v0.1 (seksioni 6) dhe
-`LevelCards.cs`:
-
-| Pika | GDD thote | Kodi ka |
-|---|---|---|
-| Lidhja e Bodrumit | Kuzhina–Bodrumi, dead end | `SH–BO` (Shkallet–Bodrumi) |
-| Numri i dhomave | 10, me "Dhoma e gjumit" | 9, pa "Dhoma e gjumit" |
-
-Testet u bene kunder **kodit**, sepse kodi eshte ai qe luhet. Por njeri nga te dy dokumentet
-duhet perditesuar para dorezimit perfundimtar, perndryshe nje korrigjues qe lexon GDD-ne dhe
-pastaj luan lojen i gjen te ndryshme.
-
-Kjo prek edhe Karten 5: rruga e Blerimit eshte `SA → HO → SH → BO → SH`. Me grafin e GDD-se
-(Bodrumi lidhet vetem me Kuzhinen) ajo rruge do te ishte e pavlefshme dhe karta e
-pazgjidhshme. Me grafin e kodit eshte ne rregull.
 
 ## Si te riprodhohen
 
