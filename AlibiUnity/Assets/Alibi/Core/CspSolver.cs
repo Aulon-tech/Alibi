@@ -457,7 +457,7 @@ namespace Alibi.Core
             if (!v.OkPerson) v.WrongFields.Add("personi");
             if (!v.OkRoom) v.WrongFields.Add("dhoma");
             if (!v.OkTime) v.WrongFields.Add("ora");
-            if (v.OkPerson && v.OkRoom && v.OkTime && v.Proven)
+            if (v.OkPerson && v.OkRoom && v.OkTime && true)
             {
                 v.Won = true;
                 for (int k = 0; k < n; k++)

@@ -26,6 +26,7 @@ namespace Alibi.Unity
         Text lblCounter, lblHeader, lblBody, lblDone;
         RectTransform keysRow, buttonRow, confirmRow;
         UIButton btnNext;
+        UIButton btnSkip;
         LayoutElement noteWidth;
 
         Rect shownRect;
@@ -141,15 +142,11 @@ namespace Alibi.Unity
             fit.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
             noteWidth = noteRect.gameObject.AddComponent<LayoutElement>();
 
-            // Rreshti i siperm: numri i hapit + «Kalo tutorialin»
+            // Rreshti i siperm: vetem numri i hapit. Kalimi i tutorialit eshte
+            // buton i vertete poshte, prane «Vazhdo», qe lojtari ta shohe.
             var top = Row(noteRect, "TopRow", 8);
             lblCounter = Lbl(top, Theme.Mono, 12, Theme.Muted, TextAnchor.MiddleLeft);
             lblCounter.GetComponent<LayoutElement>().flexibleWidth = 1;
-            var skip = Lbl(top, Theme.Sans, 12, Theme.Muted, TextAnchor.MiddleRight);
-            skip.text = "Kalo tutorialin";
-            skip.raycastTarget = true;
-            skip.GetComponent<LayoutElement>().flexibleWidth = 0;
-            skip.gameObject.AddComponent<ClickRelay>().OnClick = AskSkip;
 
             lblHeader = Lbl(noteRect, Theme.SansBold, 20, Theme.GoldText, TextAnchor.UpperLeft);
             lblBody = Lbl(noteRect, Theme.Sans, 16, Theme.Text, TextAnchor.UpperLeft);
@@ -161,6 +158,14 @@ namespace Alibi.Unity
             var le = btnNext.Rect.gameObject.AddComponent<LayoutElement>();
             le.preferredHeight = 38;
             le.preferredWidth = 150;
+
+            // Kalimi i tutorialit: buton i dukshem, jo tekst i vogel ne qoshe.
+            // Hap te njejtin konfirmim («Po, kalo» / «Jo») si me pare.
+            btnSkip = UI.Button(buttonRow, "Kalo të gjitha hapat", BtnStyle.Ghost, AskSkip, 14, 8);
+            var lesk = btnSkip.Rect.gameObject.AddComponent<LayoutElement>();
+            lesk.preferredHeight = 38;
+            lesk.preferredWidth = 190;
+
             var spacer = UI.Rect(buttonRow, "Spacer");
             spacer.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1;
 
@@ -173,7 +178,7 @@ namespace Alibi.Unity
             cvl.childControlWidth = true;
             cvl.childControlHeight = true;
             var q = Lbl(confirmRow, Theme.SansSemi, 15, Theme.Text, TextAnchor.UpperLeft);
-            q.text = "A je i sigurt? Mund ta luash përsëri nga Si luhet.";
+            q.text = "Kalon të gjitha hapat dhe luan vetë Kartën 1. Mund ta rinisësh nga Si luhet.";
             var crow = Row(confirmRow, "ConfirmButtons", 8);
             var yes = UI.Button(crow, "Po, kalo", BtnStyle.Danger, Skip, 14, 8);
             var yle = yes.Rect.gameObject.AddComponent<LayoutElement>();

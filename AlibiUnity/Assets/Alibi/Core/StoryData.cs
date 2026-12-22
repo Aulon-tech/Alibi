@@ -93,10 +93,10 @@ namespace Alibi.Core
         public const string IntroId = "intro";
         public const int LastStoryCard = 5;
 
-        // Teksti që shfaqet në menu kur historia ka mbaruar por Karta 5 ende nuk është në lojë.
-        public const string FinaleComingNote = "Familja Dushku pret rastin e fundit. Karta 5 — finalja me laborator dhe gjurmë gishtash — vjen në versionin tjetër.";
+        // Teksti qe shfaqet ne menu kur historia ka mbaruar.
+        public const string FinaleComingNote = "Të pesë rastet e familjes Dushku janë mbyllur. Vila është e qetë.";
 
-        // Sekuenca që luhet para kartës `card`. Karta 1 ka intron; kartat 2–5 kanë kalimin pas kartës së mëparshme.
+        // Sekuenca qe luhet para kartes `card`. Karta 1 ka intron; kartat 2–5 kane kalimin pas kartes se meparshme.
         public static StoryBeat BeatBefore(int card)
         {
             if (card <= 1) return Intro();
@@ -118,21 +118,26 @@ namespace Alibi.Core
         {
             var b = new StoryBeat { Id = IntroId, NextCard = 1 };
 
-            b.Add(StorySceneKind.CarNight, "RRUGA E VJETËR · E PREMTE · 23:40", 7f)
-                .Narrate("Shi i dendur. Rruga është bosh. Telefoni bie.")
-                .Phone("Zoti detektiv, kemi nevojë për ju. Familja Dushku, Vila Dushku.")
-                .Say(Detective, "Jam në rrugë. Mos prekni asgjë.");
+            b.Add(StorySceneKind.CarNight, "RRUGA PËR NË QYTET · E PREMTE · 23:40", 8f)
+                .Narrate("Shi i dendur. Fshirëset nuk po dalin dot me të.")
+                .Phone("Zoti detektiv? Më falni për orën. Jam Mira Dushku.")
+                .Phone("A mund të vijmë te ju nesër? Kemi një rast, dhe policia e mbylli për tri ditë.")
+                .Say(Detective, "Ejani në nëntë. Sillni gjithçka që keni, edhe atë që ju duket pa vlerë.");
 
-            b.Add(StorySceneKind.Office, "ZYRA E DETEKTIVIT · TË NESËRMEN · 09:10", 12f)
-                .Say(Client, "Në vilën tonë ka ndodhur diçka e tmerrshme. Pronari u gjet i vdekur në Bibliotekë.")
-                .Say(Client, "Na ndihmoni, ju lutemi. Nuk mundemi të jetojmë aty.")
-                .Say(Detective, "Do ta zgjidh. Çdo rast, një nga një.");
+            b.Add(StorySceneKind.Office, "ZYRA E DETEKTIVIT · TË SHTUNËN · 09:10", 13f)
+                .Narrate("Vjen e vetme. Pallton nuk e heq.")
+                .Say(Client, "Vëllai im, Agroni, u gjet i vdekur në Bibliotekë. Të premten, rreth nëntë.")
+                .Say(Client, "Dera ishte e hapur. Në shtëpi ishim katër veta, pa të.")
+                .Say(Detective, "Çfarë tha policia?")
+                .Say(Client, "Thanë se ra. Rafti, qilimi, mosha. Unë e di se nuk ra.")
+                .Say(Detective, "Atëherë njëri nga ata të katërt e di si ndodhi. Do të flas me secilin.");
 
             b.Add(StorySceneKind.VillaArrival, Villa.ToUpperInvariant() + " · 21:30", 10f)
-                .Narrate("Vila Dushku. Dritat janë ndezur, por askush nuk fle.")
-                .Say(Detective, "Katër të dyshuar. Një gënjeshtar. Le të fillojmë.");
+                .Narrate("Vila mbi kodër. Dritat ndezur në çdo dritare, por asnjë hije që lëviz.")
+                .Say(Detective, "E njëjta orë si atë mbrëmje. Dua ta shoh shtëpinë ashtu siç e pa ai.")
+                .Narrate("Katër njerëz e presin brenda. Secili me një mbrëmje për të treguar.");
 
-            b.AddCaseCard(1, "Rasti i parë i familjes Dushku. Pronari i vilës, Agron Dushku, u gjet i vdekur në Bibliotekë. Katër njerëz ishin në shtëpi atë mbrëmje — dhe njëri prej tyre gënjen.");
+            b.AddCaseCard(1, "Agron Dushku, pronari i vilës, u gjet i vdekur në Bibliotekë të premten në 21:00. Në shtëpi ishin katër veta dhe asnjëri nuk pranon se pa gjë. Pyet secilin ku ishte, orë pas ore, dhe shiko cila mbrëmje nuk rri në këmbë.");
             return b;
         }
 
@@ -142,36 +147,62 @@ namespace Alibi.Core
             switch (solved)
             {
                 case 1:
-                    b.Add(StorySceneKind.PhoneCall, "TRI DITË MË VONË · 22:15", 6f)
-                        .Phone("Punë e mirë, detektiv. Por ka ndodhur diçka tjetër...")
-                        .Say(Detective, "Po vij menjëherë.");
-                    b.AddCaseCard(2, "Familja Dushku kishte një mysafir për darkë. Në 22:00 ai u gjet i vdekur në Korridorin e katit të parë. Shkallët janë rruga e vetme lart — dhe askush nuk teleportohet.");
+                    b.Add(StorySceneKind.PhoneCall, "TRI DITË MË VONË · 22:15", 7f)
+                        .Phone("Detektiv, ndodhi diçka tjetër.")
+                        .Phone("Luani, ortaku i Agronit. Erdhi për darkë. E gjetëm në korridor.")
+                        .Say(Detective, "Mos lëvizni asgjë dhe mos dilni nga salloni. Jam në rrugë.");
+                    b.AddCaseCard(2, "Luan Krasniqi, ortaku i Agronit, erdhi për darkë dhe nuk doli. U gjet në Korridorin e katit të parë në 22:00. Shkallët janë e vetmja rrugë lart, prandaj kush ishte poshtë nuk arrinte dot atje brenda një ore. Ndërto lëvizjet e secilit, orë pas ore.");
                     return b;
                 case 2:
-                    b.Add(StorySceneKind.OfficeKnock, "ZYRA E DETEKTIVIT · E HËNË · 18:05", 10f)
-                        .Narrate("Dy raste të mbyllura. Shënimet ende mbi tavolinë.")
-                        .Narrate("Dikush troket në derë.")
-                        .Say(Client, "Ka ndodhur përsëri.")
-                        .Say(Client, "Kujdestari i Bibliotekës... dhe dorëshkrimi i gjyshit tim është zhdukur.")
-                        .Say(Detective, "Kësaj radhe dikush do të gabojë pa dashje. Do t'i dëgjoj me kujdes.");
-                    b.AddCaseCard(3, "Dorëshkrimi i vjetër i familjes Dushku u zhduk nga Biblioteka dhe kujdestari u gjet i vdekur aty, në 22:00. Një dëshmitar i ndershëm do të gabojë një herë — një kontradiktë e vetme nuk mjafton.");
+                    b.Add(StorySceneKind.OfficeKnock, "ZYRA E DETEKTIVIT · E HËNË · 18:05", 11f)
+                        .Narrate("Dy dosje të mbyllura mbi tavolinë. Shiu ka pushuar.")
+                        .Narrate("Trokitje. Nuk pret të ftohet.")
+                        .Say(Client, "Rexhepi. Kujdestari i Bibliotekës. Dyzet vjet në atë shtëpi.")
+                        .Say(Client, "Dhe dorëshkrimi i gjyshit nuk është më në raft.")
+                        .Say(Detective, "Pra nuk është hakmarrje. Dikush po kërkon diçka.");
+                    b.AddCaseCard(3, "Rexhep Nika, kujdestari i Bibliotekës, u gjet i vdekur aty në 22:00, dhe dorëshkrimi i vjetër i familjes u zhduk të njëjtën mbrëmje. Pesë dëshmi, dhe jo të gjitha përputhen me njëra-tjetrën. Mos u mbështet te një kontradiktë e vetme — kërko atë që nuk shpjegohet kurrsesi.");
                     return b;
                 case 3:
-                    b.Add(StorySceneKind.VillaShelf, Villa.ToUpperInvariant() + " · HYRJA · 20:40", 9f)
-                        .Say(Detective, "Diçka nuk shkon me këtë Bibliotekë.")
-                        .Say(Detective, "Ai raft... nuk ishte kështu herën e kaluar. Dikush e ka lëvizur.")
-                        .Narrate("Pas raftit, një rrymë e ftohtë ajri.");
-                    b.AddCaseCard(4, "Dosja e kontratave të familjes Dushku u zhduk nga Zyra e katit të parë. Ora nuk dihet. Rafti i lëvizur në Bibliotekë mund të fshehë një kalim — kërko dhomën për ta gjetur.");
+                    b.Add(StorySceneKind.VillaShelf, Villa.ToUpperInvariant() + " · HYRJA · 20:40", 10f)
+                        .Say(Detective, "Tri herë kam hyrë këtu dhe tri herë më ka zënë syri këtë raft.")
+                        .Narrate("E mat me dorë distancën nga muri. Dy gishta më shumë se herën e parë.")
+                        .Say(Detective, "Është lëvizur. Dhe pas tij vjen ajër i ftohtë.")
+                        .Narrate("Nga Zyra, në fund të korridorit, dëgjohet një sirtar që mbyllet.");
+                    b.AddCaseCard(4, "Dosja e kontratave u zhduk nga Zyra. Ora nuk dihet — këtë herë duhet ta gjesh edhe atë. Dosja lëviz vetëm bashkë me atë që e mori, dhe rafti i lëvizur në Bibliotekë mund të jetë rruga e dytë për në Zyrë. Kërko dhomën për ta vërtetuar.");
                     return b;
                 case 4:
-                    b.Add(StorySceneKind.OfficeNight, "ZYRA E DETEKTIVIT · NATË · 01:20", 10f)
-                        .Narrate("Katër dosje mbi tavolinë. Vrasje, sabotim, vjedhje — e njëjta shtëpi, e njëjta familje.")
-                        .Phone("Kjo është e fundit. Nëse e zgjidh këtë, familja mund të kthehet.")
-                        .Say(Detective, "Atëherë le ta mbyllim. Një herë e përgjithmonë.");
-                    b.AddCaseCard(5, "Dosja më e vështirë. Të tria llojet e krimit — vrasje, sabotim, vjedhje — janë bërë nga i njëjti person. Këtë herë ke mjete të reja: vizionin forensik dhe laboratorin.");
+                    b.Add(StorySceneKind.OfficeNight, "ZYRA E DETEKTIVIT · NATË · 01:20", 11f)
+                        .Narrate("Katër dosje, e njëjta shtëpi. Agroni. Luani. Rexhepi. Kontratat.")
+                        .Narrate("Telefoni bie në një orë që nuk sjell lajm të mirë.")
+                        .Phone("Sokoli, detektiv. Rojtari që morëm pas Rexhepit.")
+                        .Phone("Në Bodrum. Dhe vila ishte e mbyllur nga brenda — nga brenda, detektiv.")
+                        .Say(Detective, "Atëherë s'ka hyrë askush. Është njëri prej tyre, dhe ka qenë që nga nata e parë.");
+                    b.AddCaseCard(5, "Sokol Gashi, rojtari i natës, u gjet i vdekur në Bodrum në 23:00. Vila ishte e mbyllur nga brenda: askush nuk hyri, askush nuk doli. Gjashtë njerëz, nëntë dhoma, nëntë pyetje. Kjo është e fundit.");
                     return b;
+                case 5:
+                    return Finale();
             }
             return null;
+        }
+
+        public static StoryBeat Finale()
+        {
+            var b = new StoryBeat { Id = "after5", NextCard = 0 };
+
+            b.Add(StorySceneKind.Office, "ZYRA E DETEKTIVIT · JAVËN TJETËR · 17:00", 13f)
+                .Say(Client, "Blerimi na çonte në shkollë. Njëzet vjet në atë shtëpi.")
+                .Say(Client, "Si nuk e pashë?")
+                .Say(Detective, "Sepse e shihnit si njeri. Kjo nuk është gabim.")
+                .Say(Client, "Vila mbetet aty. Nuk di çfarë të bëj me të.")
+                .Say(Detective, "Hapni dritaret. Shtëpitë e mbyllura janë ato që mbajnë gjëra.");
+
+            b.Add(StorySceneKind.CarNight, "RRUGA E VJETËR · NATË · 23:40", 11f)
+                .Narrate("Shi përsëri. Të njëjtat fshirëse, e njëjta rrugë.")
+                .Narrate("Pesë dosje në sedilje, të gjitha të mbyllura.")
+                .Narrate("Telefoni nuk bie.")
+                .Say(Detective, "Mirë.");
+
+            return b;
         }
     }
 }
