@@ -65,8 +65,7 @@ nje origin, nje browser, nje profil.
 ### Gjetje
 
 Progresi **nuk kalon** mes pajisjeve e as mes browser-ave. Nese dikush e luan ne laptop dhe
-pastaj ne telefon, fillon nga e para. Per nje projekt semestri kjo eshte ne rregull, por duhet
-ditur para prezantimit: mos e hap demon ne incognito nese do te tregosh Karten 5.
+pastaj ne telefon, fillon nga e para.
 
 ---
 
